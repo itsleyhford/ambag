@@ -32,3 +32,9 @@ export async function createUser(db, { name, email, passwordHash, role, status }
   );
   return result.insertId;
 }
+
+/** Changes an account's status ('active', 'pending' or 'inactive'). */
+export async function updateUserStatus(db, id, status) {
+  const [result] = await db.query("UPDATE `user` SET status = ? WHERE id = ?", [status, id]);
+  return result.affectedRows;
+}

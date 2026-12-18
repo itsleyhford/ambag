@@ -55,3 +55,28 @@ export const loginSchema = z.object({
     .min(1, { error: "Enter your password." })
     .max(200, { error: "Enter your password." }),
 });
+
+/**
+ * Optional positive whole-number id in the query string, e.g. ?classId=3.
+ * Anything else ("abc", "-1", "1.5") is ignored -> the default is used.
+ */
+function optionalId() {
+  return z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined);
+}
+
+export const studentDashboardQuery = z.object({ groupId: optionalId() });
+export const teacherDashboardQuery = z.object({ classId: optionalId() });
+
+/** :userId in the URL. A bad id is treated as "not found" (404), never 500. */
+export const userIdParams = z.object({
+  userId: z.coerce.number().int().positive(),
+});
+
+export const accountStatusSchema = z.object({
+  status: z.enum(["active", "inactive"], { error: "Choose active or inactive." }),
+});

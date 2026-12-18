@@ -25,9 +25,9 @@ test("unknown route returns a JSON 404", async () => {
   assert.equal(res.body.error, "Not found.");
 });
 
-test("seed creates 5 tasks for Group 1 and 1 for Group 2", async () => {
+test("seed creates 7 tasks for Group 1 and 1 for Group 2", async () => {
   const rows = await q("SELECT group_id, COUNT(*) AS n FROM task GROUP BY group_id ORDER BY group_id");
-  assert.deepEqual(rows.map((r) => [r.group_id, Number(r.n)]), [[1, 5], [2, 1]]);
+  assert.deepEqual(rows.map((r) => [r.group_id, Number(r.n)]), [[1, 7], [2, 1]]);
 });
 
 test("withTransaction rolls back everything when the work throws", async () => {
