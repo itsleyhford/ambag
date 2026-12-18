@@ -12,6 +12,7 @@ import { wallClockInZone } from "../utils/dates.js";
 import { buildGroupReport, checkRatingReliability } from "../utils/fairness.js";
 import * as reportModel from "../models/reportModel.js";
 import * as ratingModel from "../models/ratingModel.js";
+import * as invisibleModel from "../models/invisibleModel.js";
 
 function requireTeacher(user) {
   if (user.role !== "teacher") throw new HttpError(403, "Only teachers can do this.");
@@ -42,11 +43,12 @@ async function loadGroups(db, projectId) {
  * due date), compared in Manila time. Tasks whose deadline falls inside an
  * approved excuse are left out of timeliness.
  */
-async function loadStats(db, milestoneId, groupId) {
-  const [owned, events, excuses] = await Promise.all([
+async function loadStats(db, milestoneId, groupId, invisibleCapPct) {
+  const [owned, events, excuses, invisible] = await Promise.all([
     reportModel.findOwnedTasks(db, milestoneId, groupId),
     reportModel.countEvents(db, milestoneId, groupId),
     reportModel.findApprovedExcuses(db, groupId),
+    invisibleModel.findCountedPoints(db, milestoneId, groupId),
   ]);
   const stats = new Map();
   const statOf = (id) => {
@@ -64,6 +66,16 @@ async function loadStats(db, milestoneId, groupId) {
     if (done && t.completedAt && wallClockInZone(config.appTimezone, t.completedAt) <= t.deadline) s.onTime += 1;
   }
   for (const e of events) statOf(e.userId).events = Number(e.events);
+  // Confirmed / approved invisible work is added to effort, but only up to
+  // invisible_cap_pct % of the member's task points, so it can't replace real output.
+  for (const s of stats.values()) s.taskPoints = s.points;
+  for (const w of invisible) {
+    const s = statOf(w.userId);
+    s.taskPoints ??= s.points;
+    s.invisibleLogged = w.points;
+    s.invisible = Math.min(w.points, (s.taskPoints * Number(invisibleCapPct)) / 100);
+    s.points = s.taskPoints + s.invisible;
+  }
   return stats;
 }
 
@@ -105,7 +117,7 @@ export async function closeMilestone(user, milestoneId) {
         await ratingModel.setWeight(conn, r.id, check.weight, check.reason);
         r.weight = check.weight;
       }
-      const stats = await loadStats(conn, milestoneId, group.id);
+      const stats = await loadStats(conn, milestoneId, group.id, milestone.invisible_cap_pct);
       const { rows, mismatches } = buildGroupReport({ members: group.members, stats, ratings, project: milestone });
       for (const row of rows) await reportModel.insertReport(conn, milestoneId, row);
       for (const m of mismatches) await reportModel.insertMismatch(conn, milestoneId, m);
@@ -135,7 +147,7 @@ export async function getReport(user, milestoneId) {
     // After closing, tasks and ratings of the milestone can no longer change.
     let explained = new Map();
     if (closed) {
-      const stats = await loadStats(pool, milestoneId, group.id);
+      const stats = await loadStats(pool, milestoneId, group.id, milestone.invisible_cap_pct);
       explained = new Map(buildGroupReport({ members: group.members, stats, ratings, project: milestone }).rows.map((r) => [r.userId, r]));
     }
 
@@ -258,13 +270,19 @@ export async function getMyResults(user) {
         timing: excused ? "excused" : onTime ? "on_time" : t.status === "done" ? "late" : "unfinished",
       };
     });
+    const taskPoints = rows.reduce((s, r) => s + r.earned, 0);
+    const logged = (await invisibleModel.findCountedPoints(pool, m.milestoneId, m.groupId)).find((w) => w.userId === user.id)?.points ?? 0;
+    const invisible = Math.min(logged, (taskPoints * Number(m.invisibleCapPct)) / 100);
     results.push({
       milestoneId: m.milestoneId,
       milestoneTitle: m.milestoneTitle,
       projectTitle: m.projectTitle,
       groupName: m.groupName,
       finalizedAt: m.finalizedAt,
-      points: Math.round(rows.reduce((s, r) => s + r.earned, 0) * 100) / 100,
+      points: Math.round((taskPoints + invisible) * 100) / 100,
+      invisibleLogged: logged,
+      invisibleCounted: Math.round(invisible * 100) / 100,
+      invisibleCapPct: Number(m.invisibleCapPct),
       tasks: rows,
       late: rows.filter((r) => r.timing === "late" || r.timing === "unfinished").length,
     });

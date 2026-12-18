@@ -110,7 +110,7 @@ export async function insertFlag(db, { type, groupId, userId = null, taskId = nu
 /** Open flags in the teacher's classes, newest first, with names for the queue. */
 export async function findOpenFlags(db, teacherId) {
   const [rows] = await db.query(
-    `SELECT f.flag_id AS id, f.flag_type AS type, f.raised_at AS raisedAt, f.group_id AS groupId,
+    `SELECT f.flag_id AS id, f.flag_type AS type, f.raised_at AS raisedAt, f.group_id AS groupId, f.share,
             g.group_name AS groupName, c.class_id AS classId, c.class_name AS className, p.title AS projectTitle,
             u.user_id AS userId, u.full_name AS userName, t.title AS taskTitle, m.title AS milestoneTitle
        FROM flag f
@@ -171,4 +171,34 @@ export async function resolveMismatch(db, teacherId, caseId, note) {
     [note, caseId, teacherId]
   );
   return result.affectedRows;
+}
+
+/**
+ * Done points per member in open milestones, for groups of 4 or more
+ * (Workload Balance Indicator, feature 5.3), with the project's threshold.
+ */
+export async function findDoneSharesForBalance(db, teacherId) {
+  const [rows] = await db.query(
+    `SELECT t.milestone_id AS milestoneId, t.group_id AS groupId, o.user_id AS userId,
+            SUM(t.points * o.share_percent) / 100 AS points, p.imbalance_pct AS imbalancePct
+       FROM task t
+       JOIN task_owner o    ON o.task_id = t.task_id
+       JOIN milestone m     ON m.milestone_id = t.milestone_id AND m.closed_at IS NULL
+       JOIN project p       ON p.project_id = m.project_id
+       JOIN \`class\` c       ON c.class_id = p.class_id
+      WHERE c.teacher_id = ? AND t.status = 'done'
+        AND (SELECT COUNT(*) FROM group_member gm WHERE gm.group_id = t.group_id) >= 4
+      GROUP BY t.milestone_id, t.group_id, o.user_id, p.imbalance_pct`,
+    [teacherId]
+  );
+  return rows.map((r) => ({ ...r, points: Number(r.points) }));
+}
+
+export async function insertImbalanceFlag(db, { groupId, userId, milestoneId, share }) {
+  await db.query("INSERT INTO flag (flag_type, group_id, user_id, milestone_id, share) VALUES ('imbalance', ?, ?, ?, ?)", [
+    groupId,
+    userId,
+    milestoneId,
+    share,
+  ]);
 }

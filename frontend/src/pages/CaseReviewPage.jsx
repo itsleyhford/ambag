@@ -26,7 +26,7 @@ function flagText(f) {
   if (f.type === "missed_deadline") return `Missed the deadline for “${f.taskTitle ?? "a deleted task"}”`;
   if (f.type === "no_claims" && !f.userId) return `“${f.taskTitle ?? "A task"}” was left unclaimed when the claim window closed`;
   if (f.type === "no_claims") return `Claimed nothing in ${f.milestoneTitle ?? "the milestone"} before the claim window closed`;
-  return "Workload imbalance";
+  return `Holds ${Math.round(Number(f.share))}% of the done points in ${f.milestoneTitle ?? "the milestone"}`;
 }
 
 function FlagRow({ flag, onResolved }) {
@@ -176,7 +176,7 @@ function Queue() {
             Open flags ({data.flags.length})
           </h2>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter flags">
-            {["all", "inactive", "missed_deadline", "no_claims"].map((t) => (
+            {["all", "inactive", "missed_deadline", "no_claims", "imbalance"].map((t) => (
               <button
                 key={t}
                 type="button"
@@ -195,6 +195,35 @@ function Queue() {
           <ul className="mt-3 divide-y divide-[#EADFCB] overflow-hidden rounded-3xl border border-[#EADFCB] bg-surface">
             {flags.map((f) => (
               <FlagRow key={f.id} flag={f} onResolved={reload} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="disputed-title" className="mt-10">
+        <h2 id="disputed-title" className="text-lg font-semibold">
+          Disputed invisible work ({data.disputed.length})
+        </h2>
+        <p className="mt-1 text-sm text-ink/70">A teammate disputed these. Open the group's invisible work to approve or reject.</p>
+        {data.disputed.length === 0 ? (
+          <p className="mt-3 rounded-2xl bg-surface px-4 py-6 text-center text-ink/75 ring-1 ring-[#EADFCB]">Nothing disputed.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#EADFCB] overflow-hidden rounded-3xl border border-[#EADFCB] bg-surface">
+            {data.disputed.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                <Avatar name={d.userName} size="sm" />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p>
+                    <span className="font-semibold">{d.userName}</span> · {d.points} pts · “{d.description}”
+                  </p>
+                  <p className="text-xs text-ink/65">
+                    {d.className} · {d.groupName} · {d.milestoneTitle}
+                  </p>
+                </div>
+                <Link to={`/groups/${d.groupId}/invisible`} className={SECONDARY}>
+                  Review
+                </Link>
+              </li>
             ))}
           </ul>
         )}

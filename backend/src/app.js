@@ -18,6 +18,8 @@ import ratingRoutes from "./routes/ratingRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import excuseRoutes from "./routes/excuseRoutes.js";
 import caseRoutes from "./routes/caseRoutes.js";
+import invisibleRoutes from "./routes/invisibleRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -50,6 +52,8 @@ export function createApp() {
   app.use("/api", reportRoutes);
   app.use("/api", excuseRoutes);
   app.use("/api", caseRoutes);
+  app.use("/api", invisibleRoutes);
+  app.use("/api", settingsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

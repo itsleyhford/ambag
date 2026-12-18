@@ -65,7 +65,10 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/excuse` | Student: request an excuse (up to 7 days back) and see its status and the teacher's note |
 | `/excuses` | Teacher: approve or reject excuses (a rejection needs a note) |
 | `/results` | Student: own points, tasks and late tasks after the teacher decides (no peer score) |
-| `/cases` | Teacher: case review queue: early-warning flags and logs-vs-ratings cases |
+| `/cases` | Teacher: case review queue: early-warning flags, logs-vs-ratings cases and disputed invisible work |
+| `/invisible` | Student: log invisible work (research, interviews, coordination) and confirm or dispute teammates' entries |
+| `/groups/:groupId/invisible` | Teacher: a group's invisible work with Approve / Reject |
+| `/projects/:projectId/settings` | Teacher: score weights, factor range and thresholds for one project, backdate limit for the class |
 
 ## API so far
 
@@ -116,6 +119,12 @@ cookie works without extra settings. `frontend/.env.example` explains
 | GET | `/api/cases` | Teacher: runs the flag check, then lists open flags and mismatch cases |
 | POST | `/api/flags/:flagId/resolve` | Teacher: mark a flag resolved (kept, not deleted) |
 | POST | `/api/cases/:caseId/resolve` | Teacher: resolve a mismatch case with a note |
+| GET | `/api/groups/:groupId/invisible` | Group member or class teacher: invisible-work entries of open milestones |
+| POST | `/api/groups/:groupId/invisible` | Student member: log invisible work (1–5 points) on an open milestone |
+| POST | `/api/invisible/:workId/decision` | Teammate (not the author): `confirmed` or `disputed` |
+| PATCH | `/api/invisible/:workId` | Class teacher: `approved` or `rejected` (final) |
+| GET | `/api/projects/:projectId/settings` | Class teacher: the project's weights and thresholds |
+| PUT | `/api/projects/:projectId/settings` | Class teacher: save them (weights must add up to 100) |
 
 Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
 
@@ -125,7 +134,7 @@ Work-receipt files: PDF, Word, Excel, PowerPoint, PNG or JPG up to `MAX_UPLOAD_M
 
 When the teacher closes a milestone, AMBAG makes one report row per member (see `backend/src/utils/fairness.js`):
 
-- **Effort** = the member's done points (points × their share %) ÷ the top member's done points × 100.
+- **Effort** = the member's done points (points × their share %, plus counted invisible work) ÷ the top member's done points × 100. Invisible work counts only when a teammate confirmed it or the teacher approved it, and adds at most `project.invisible_cap_pct` (default 20%) of the member's task points.
 - **Peer** = the weighted average of teammates' ratings (1–5) shown as 0–100. Self-ratings are kept but not scored. If nobody rated the member, 50 is used and confidence is Low.
 - **On time** = tasks finished by their deadline ÷ tasks owned × 100, compared in Manila time. Tasks whose deadline falls inside an approved excuse are left out.
 - **Score** = the project weights (default 50/30/20) applied to the three numbers.
@@ -142,5 +151,6 @@ TiDB has no scheduled jobs, so the flag check runs when a teacher opens **Case r
 - **Inactive:** a member has no log entry for `project.inactive_days` days (default 5).
 - **Missed deadline:** a task the member owns is past its deadline and not Done.
 - **No claims:** after the claim deadline, a member who claimed nothing, and each task nobody claimed (never auto-assigned).
+- **Workload imbalance:** in groups of 4 or more, a member holding more than `project.imbalance_pct` (default 60%) of the group's done points.
 
 Days covered by an approved excuse never raise Inactive or Missed deadline flags. Students never see flags.

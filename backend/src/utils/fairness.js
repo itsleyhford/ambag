@@ -3,7 +3,8 @@
 // rule is easy to test and to explain to the panel.
 //
 // For one group and one milestone:
-//   effort score     = member's done points ÷ top member's done points × 100
+//   effort score     = member's done points (+ capped confirmed invisible work)
+//                      ÷ top member's done points × 100
 //   peer score       = weighted average of teammates' ratings (1–5) as 0–100
 //   timeliness score = tasks delivered on time ÷ tasks owned × 100
 //   member score     = (w_effort × effort + w_peer × peer + w_timely × timeliness) ÷ 100
@@ -126,6 +127,9 @@ export function buildGroupReport({ members, stats, ratings, project }) {
       downWeighted: received.some((r) => Number(r.weight) < 1),
       inputs: {
         points: round2(s.points),
+        taskPoints: round2(s.taskPoints ?? s.points),
+        invisiblePoints: round2(s.invisible ?? 0),
+        invisibleLogged: s.invisibleLogged ?? 0,
         topPoints: round2(topPoints),
         tasksOwned: s.tasksOwned,
         onTime: s.onTime,

@@ -23,6 +23,8 @@ import ExcuseRequestPage from "./pages/ExcuseRequestPage.jsx";
 import ExcusesPage from "./pages/ExcusesPage.jsx";
 import CaseReviewPage from "./pages/CaseReviewPage.jsx";
 import MyResultsPage from "./pages/MyResultsPage.jsx";
+import InvisibleWorkPage from "./pages/InvisibleWorkPage.jsx";
+import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
 
 function RootLayout() {
   return (
@@ -161,6 +163,30 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <MyResultsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/invisible",
+        element: (
+          <ProtectedRoute>
+            <InvisibleWorkPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/groups/:groupId/invisible",
+        element: (
+          <ProtectedRoute>
+            <InvisibleWorkPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/projects/:projectId/settings",
+        element: (
+          <ProtectedRoute>
+            <ProjectSettingsPage />
           </ProtectedRoute>
         ),
       },

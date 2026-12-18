@@ -266,6 +266,10 @@ function GroupCard({ group, ungrouped, onChanged, setNotice }) {
           ·{" "}
           <Link to={`/groups/${group.id}/log`} className="font-semibold text-leaf hover:text-forest">
             Log
+          </Link>{" "}
+          ·{" "}
+          <Link to={`/groups/${group.id}/invisible`} className="font-semibold text-leaf hover:text-forest">
+            Invisible
           </Link>
         </span>
       </div>
@@ -380,6 +384,9 @@ function ProjectSection({ project, onChanged }) {
             Weights {project.weights.effort}% effort · {project.weights.peer}% peer rating · {project.weights.timely}% on time
           </p>
         </div>
+        <Link to={`/projects/${project.id}/settings`} className="text-sm font-semibold text-leaf hover:text-forest">
+          Settings
+        </Link>
       </div>
 
       <ol className="mt-4 flex flex-wrap gap-2">

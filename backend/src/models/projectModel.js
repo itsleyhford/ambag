@@ -54,3 +54,33 @@ export async function lockMilestoneOfProject(db, milestoneId, projectId) {
   );
   return rows[0] ?? null;
 }
+
+/** The score formula and thresholds of a project, plus its class's excuse backdate limit. */
+export async function findSettings(db, projectId) {
+  const [rows] = await db.query(
+    `SELECT p.project_id AS id, p.title, c.class_id AS classId, c.class_name AS className, c.teacher_id,
+            p.w_effort AS wEffort, p.w_peer AS wPeer, p.w_timely AS wTimely,
+            p.min_factor AS minFactor, p.max_factor AS maxFactor,
+            p.claim_cap_pct AS claimCapPct, p.inactive_days AS inactiveDays, p.imbalance_pct AS imbalancePct,
+            p.mismatch_gap AS mismatchGap, p.invisible_cap_pct AS invisibleCapPct,
+            c.backdate_limit_days AS backdateDays
+       FROM project p JOIN \`class\` c ON c.class_id = p.class_id
+      WHERE p.project_id = ? LIMIT 1`,
+    [projectId]
+  );
+  const row = rows[0];
+  return row ? { ...row, minFactor: Number(row.minFactor), maxFactor: Number(row.maxFactor) } : null;
+}
+
+export async function updateSettings(db, projectId, s) {
+  await db.query(
+    `UPDATE project SET w_effort = ?, w_peer = ?, w_timely = ?, min_factor = ?, max_factor = ?,
+            claim_cap_pct = ?, inactive_days = ?, imbalance_pct = ?, mismatch_gap = ?, invisible_cap_pct = ?
+      WHERE project_id = ?`,
+    [s.wEffort, s.wPeer, s.wTimely, s.minFactor, s.maxFactor, s.claimCapPct, s.inactiveDays, s.imbalancePct, s.mismatchGap, s.invisibleCapPct, projectId]
+  );
+}
+
+export async function updateBackdateLimit(db, classId, days) {
+  await db.query("UPDATE `class` SET backdate_limit_days = ? WHERE class_id = ?", [days, classId]);
+}

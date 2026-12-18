@@ -320,3 +320,56 @@ export const resolveCaseSchema = z.object({
     .min(5, { error: "Add a short note on what you found." })
     .max(500, { error: "Use 500 characters or fewer." }),
 });
+
+/** A member logs work the system can't see (research, interviews, coordination). */
+export const invisibleWorkSchema = z.object({
+  milestoneId: z.coerce.number({ error: "Pick a milestone." }).int().positive({ error: "Pick a milestone." }),
+  description: z
+    .string({ error: "Describe what you did." })
+    .trim()
+    .min(10, { error: "Describe what you did in at least 10 characters." })
+    .max(500, { error: "Use 500 characters or fewer." }),
+  points: z.coerce
+    .number({ error: "Pick 1 to 5 points." })
+    .int({ error: "Pick 1 to 5 points." })
+    .min(1, { error: "Pick 1 to 5 points." })
+    .max(5, { error: "Pick 1 to 5 points." }),
+});
+
+export const invisibleDecisionSchema = z.object({
+  decision: z.enum(["confirm", "dispute"], { error: "Choose confirm or dispute." }),
+});
+
+export const invisibleTeacherSchema = z.object({
+  decision: z.enum(["approved", "rejected"], { error: "Choose approve or reject." }),
+});
+
+const pct = (label, min, max) =>
+  z.coerce
+    .number({ error: `${label} must be a whole number from ${min} to ${max}.` })
+    .int({ error: `${label} must be a whole number from ${min} to ${max}.` })
+    .min(min, { error: `${label} must be a whole number from ${min} to ${max}.` })
+    .max(max, { error: `${label} must be a whole number from ${min} to ${max}.` });
+const factor = (label, min, max) =>
+  z.coerce
+    .number({ error: `${label} must be from ${min.toFixed(2)} to ${max.toFixed(2)}.` })
+    .min(min, { error: `${label} must be from ${min.toFixed(2)} to ${max.toFixed(2)}.` })
+    .max(max, { error: `${label} must be from ${min.toFixed(2)} to ${max.toFixed(2)}.` })
+    .transform((n) => Math.round(n * 100) / 100);
+
+/** Teacher settings of one project (limits match the CHECKs in schema.sql). */
+export const projectSettingsSchema = z
+  .object({
+    wEffort: pct("Effort weight", 0, 100),
+    wPeer: pct("Peer weight", 0, 100),
+    wTimely: pct("On-time weight", 0, 100),
+    minFactor: factor("Lowest factor", 0.5, 1),
+    maxFactor: factor("Highest factor", 1, 1.5),
+    claimCapPct: pct("Claim cap", 1, 100),
+    inactiveDays: pct("Inactive days", 1, 30),
+    imbalancePct: pct("Imbalance share", 1, 100),
+    mismatchGap: pct("Mismatch gap", 1, 10),
+    invisibleCapPct: pct("Invisible work cap", 0, 100),
+    backdateDays: pct("Excuse backdate limit", 0, 30),
+  })
+  .refine((s) => s.wEffort + s.wPeer + s.wTimely === 100, { error: "The three weights must add up to 100.", path: ["wEffort"] });

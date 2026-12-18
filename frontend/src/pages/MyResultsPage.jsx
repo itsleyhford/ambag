@@ -80,6 +80,12 @@ function Results() {
                   ))}
                 </tbody>
               </table>
+              {r.invisibleLogged > 0 && (
+                <p className="mt-4 rounded-xl bg-cream px-4 py-2 text-sm">
+                  Invisible work: {r.invisibleLogged} confirmed {r.invisibleLogged === 1 ? "point" : "points"}, {formatPoints(r.invisibleCounted)} counted
+                  (up to {r.invisibleCapPct}% of your task points can come from invisible work).
+                </p>
+              )}
             </section>
           ))}
         </div>

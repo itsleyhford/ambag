@@ -12,12 +12,16 @@
 // - no_claims:       the claim window closed and a member claimed nothing in
 //                    that milestone (user set), or a task was left unclaimed
 //                    (task set, no user). Unclaimed tasks are never auto-assigned.
+// - imbalance:       in groups of 4+, one member holds more than
+//                    `project.imbalance_pct` % of the milestone's done points
+//                    (shown as "workload imbalance", not as an accusation)
 // Days covered by an APPROVED excuse never raise inactive / missed_deadline.
 import { config } from "../config/env.js";
 import { pool, withTransaction } from "../config/db.js";
 import { HttpError } from "../utils/httpError.js";
 import { todayInZone, wallClockInZone, addDays } from "../utils/dates.js";
 import * as flagModel from "../models/flagModel.js";
+import * as invisibleModel from "../models/invisibleModel.js";
 
 function requireTeacher(user) {
   if (user.role !== "teacher") throw new HttpError(403, "Only teachers can do this.");
@@ -28,13 +32,14 @@ export async function refreshFlags(teacherId) {
   return withTransaction(async (conn) => {
     const nowLocal = wallClockInZone(config.appTimezone);
     const today = todayInZone(config.appTimezone);
-    const [members, overdue, afterWindow, unclaimed, excuses, existing] = await Promise.all([
+    const [members, overdue, afterWindow, unclaimed, excuses, existing, shares] = await Promise.all([
       flagModel.findMemberActivity(conn, teacherId),
       flagModel.findOverdueOwnedTasks(conn, teacherId, nowLocal),
       flagModel.findMembersAfterClaimWindow(conn, teacherId, nowLocal),
       flagModel.findUnclaimedAfterClaimWindow(conn, teacherId, nowLocal),
       flagModel.findApprovedExcusesOfTeacher(conn, teacherId),
       flagModel.findFlagKeys(conn, teacherId),
+      flagModel.findDoneSharesForBalance(conn, teacherId),
     ]);
 
     const excusedOn = (groupId, userId, day) =>
@@ -77,8 +82,24 @@ export async function refreshFlags(teacherId) {
       toRaise.push({ type: "no_claims", groupId: t.groupId, taskId: t.taskId, milestoneId: t.milestoneId });
     }
 
+    // Workload imbalance: one flag per member per milestone.
+    const totals = new Map();
+    for (const r of shares) {
+      const key = `${r.milestoneId}:${r.groupId}`;
+      totals.set(key, (totals.get(key) ?? 0) + r.points);
+    }
+    const imbalance = [];
+    for (const r of shares) {
+      const total = totals.get(`${r.milestoneId}:${r.groupId}`);
+      const share = total > 0 ? Math.round((r.points / total) * 10000) / 100 : 0;
+      if (share <= Number(r.imbalancePct)) continue;
+      if (has((f) => f.type === "imbalance" && f.milestoneId === r.milestoneId && f.userId === r.userId)) continue;
+      imbalance.push({ groupId: r.groupId, userId: r.userId, milestoneId: r.milestoneId, share });
+    }
+
     for (const flag of toRaise) await flagModel.insertFlag(conn, flag);
-    return toRaise.length;
+    for (const flag of imbalance) await flagModel.insertImbalanceFlag(conn, flag);
+    return toRaise.length + imbalance.length;
   });
 }
 
@@ -86,8 +107,12 @@ export async function refreshFlags(teacherId) {
 export async function getCaseQueue(user) {
   requireTeacher(user);
   const raised = await refreshFlags(user.id);
-  const [flags, mismatches] = await Promise.all([flagModel.findOpenFlags(pool, user.id), flagModel.findOpenMismatches(pool, user.id)]);
-  return { raised, flags, mismatches };
+  const [flags, mismatches, disputed] = await Promise.all([
+    flagModel.findOpenFlags(pool, user.id),
+    flagModel.findOpenMismatches(pool, user.id),
+    invisibleModel.findDisputedForTeacher(pool, user.id),
+  ]);
+  return { raised, flags, mismatches, disputed };
 }
 
 export async function resolveFlag(user, flagId) {

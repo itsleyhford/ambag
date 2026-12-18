@@ -7,7 +7,7 @@ export async function findMilestoneWithOwner(db, milestoneId, { lock = false } =
   const [rows] = await db.query(
     `SELECT m.milestone_id AS id, m.title, m.due_date, m.closed_at, m.project_id,
             p.title AS project_title, p.class_id, c.class_name, c.teacher_id,
-            p.w_effort, p.w_peer, p.w_timely, p.min_factor, p.max_factor, p.mismatch_gap
+            p.w_effort, p.w_peer, p.w_timely, p.min_factor, p.max_factor, p.mismatch_gap, p.invisible_cap_pct
        FROM milestone m
        JOIN project p   ON p.project_id = m.project_id
        JOIN \`class\` c   ON c.class_id = p.class_id
@@ -156,7 +156,8 @@ export async function findMilestonesOfTeacher(db, teacherId) {
 export async function findFinalizedForStudent(db, userId) {
   const [rows] = await db.query(
     `SELECT m.milestone_id AS milestoneId, m.title AS milestoneTitle, m.due_date AS dueDate,
-            p.title AS projectTitle, g.group_id AS groupId, g.group_name AS groupName, f.finalized_at AS finalizedAt
+            p.title AS projectTitle, p.invisible_cap_pct AS invisibleCapPct, g.group_id AS groupId, g.group_name AS groupName,
+            f.finalized_at AS finalizedAt
        FROM fairness_report f
        JOIN milestone m     ON m.milestone_id = f.milestone_id
        JOIN project p       ON p.project_id = m.project_id

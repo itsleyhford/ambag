@@ -35,7 +35,10 @@ function Explain({ report, formula }) {
   const parts = [
     {
       label: "Effort",
-      detail: `${formatPoints(i.points)} pts done; the top member did ${formatPoints(i.topPoints)} pts`,
+      detail:
+        i.invisibleLogged > 0
+          ? `${formatPoints(i.taskPoints)} task pts + ${formatPoints(i.invisiblePoints)} of ${i.invisibleLogged} confirmed invisible pts (capped); the top member had ${formatPoints(i.topPoints)}`
+          : `${formatPoints(i.points)} pts done; the top member did ${formatPoints(i.topPoints)} pts`,
       score: report.effortScore,
       weight: formula.effort,
     },
