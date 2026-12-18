@@ -1,5 +1,6 @@
 /* frontend/src/index.css */
 @import "tailwindcss";
+@import "./styles/motion.css";
 
 /*
   AMBAG color theme (Tailwind v4).
@@ -28,13 +29,18 @@
 
   /* Status */
   --color-danger: #B3261E;  /* error messages (6.2:1 on cream) */
+
+  /* Fonts (approved style): Fraunces serif for titles and key numbers,
+     Inter for everything else. Loaded from npm in main.jsx (no CDN). */
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @layer base {
   body {
     background-color: var(--color-cream);
     color: var(--color-ink);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -45,6 +51,7 @@
   h4 {
     color: var(--color-sloth);
     line-height: 1.2;
+    text-wrap: balance;
   }
 
   /* Clear keyboard focus on every interactive element (accessibility rule). */
