@@ -1,13 +1,12 @@
 -- backend/database/seed.sql
--- Demo data so the app can be shown right after setup (the assignment allows
--- inserting records directly). Run AFTER schema.sql.
+-- Demo data so the app can be shown right after setup. Run AFTER schema.sql.
 --
 -- Every demo account uses the password: Ambag123!
 -- (stored only as a bcrypt hash below, never as plain text)
 --
--- Dates are relative to CURDATE() so the demo flags always look recent.
+-- Dates are relative to NOW()/CURDATE() so the demo always looks recent.
 
-INSERT INTO `user` (id, name, email, password_hash, role, status) VALUES
+INSERT INTO `user` (user_id, full_name, email, password_hash, role, status) VALUES
   (1, 'Admin Ambag',     'admin@ambag.test',   '$2b$12$23oLoAasLqMsymYKCz2e7uV/tAAt4tSH9R1rYNkX.S.clMjR9tJj2', 'admin',   'active'),
   (2, 'Ma''am Reyes',    'teacher@ambag.test', '$2b$12$23oLoAasLqMsymYKCz2e7uV/tAAt4tSH9R1rYNkX.S.clMjR9tJj2', 'teacher', 'active'),
   (3, 'Ana Santos',      'ana@ambag.test',     '$2b$12$23oLoAasLqMsymYKCz2e7uV/tAAt4tSH9R1rYNkX.S.clMjR9tJj2', 'student', 'active'),
@@ -17,83 +16,100 @@ INSERT INTO `user` (id, name, email, password_hash, role, status) VALUES
   -- A teacher who signed up and is waiting for an admin (admin dashboard demo).
   (7, 'Mr. Garcia',      'garcia@ambag.test',  '$2b$12$23oLoAasLqMsymYKCz2e7uV/tAAt4tSH9R1rYNkX.S.clMjR9tJj2', 'teacher', 'pending');
 
-INSERT INTO `class` (id, teacher_id, name, code, excuse_backdate_days) VALUES
-  (1, 2, 'BSIT-3A Capstone', 'AMBAG3A', 7);
+INSERT INTO `class` (class_id, teacher_id, class_name, class_code, backdate_limit_days) VALUES
+  (1, 2, 'BSIT-3A Capstone', 'AMBAG03A', 7);
 
 INSERT INTO enrollment (class_id, user_id) VALUES
   (1, 3), (1, 4), (1, 5), (1, 6);
 
-INSERT INTO project (id, class_id, title) VALUES
-  (1, 1, 'Ambag Capstone');
+-- One preset that teachers can start a project from.
+INSERT INTO project_template (template_id, template_name, milestones_json) VALUES
+  (1, 'Capstone', JSON_ARRAY(
+     JSON_OBJECT('title', 'Chapter 1-3', 'tasks', JSON_ARRAY('medium', 'large', 'small')),
+     JSON_OBJECT('title', 'Prototype',   'tasks', JSON_ARRAY('large', 'large', 'medium')),
+     JSON_OBJECT('title', 'Final defense','tasks', JSON_ARRAY('medium', 'small'))));
 
-INSERT INTO milestone (id, project_id, title, due_date) VALUES
-  (1, 1, 'Chapter 1-3',  DATE_ADD(CURDATE(), INTERVAL 14 DAY)),
-  (2, 1, 'Prototype',    DATE_ADD(CURDATE(), INTERVAL 35 DAY));
+-- Default formula: 50/30/20 weights, factor range 0.80-1.10.
+INSERT INTO project (project_id, class_id, template_id, title) VALUES
+  (1, 1, 1, 'Ambag Capstone');
 
-INSERT INTO project_group (id, project_id, name) VALUES
+INSERT INTO team_agreement (agreement_id, project_id, agreement_text) VALUES
+  (1, 1, 'We claim tasks fairly, attach proof before marking a task Done, reply in the group chat within a day, and tell the group early if we cannot finish on time.');
+
+INSERT INTO agreement_acceptance (agreement_id, user_id) VALUES
+  (1, 3), (1, 4), (1, 5);
+
+INSERT INTO project_group (group_id, project_id, group_name) VALUES
   (1, 1, 'Group 1'),
   (2, 1, 'Group 2');
 
-INSERT INTO group_member (group_id, user_id, project_id) VALUES
-  (1, 3, 1), (1, 4, 1), (1, 5, 1),
-  (2, 6, 1);
+INSERT INTO group_member (group_id, user_id) VALUES
+  (1, 3), (1, 4), (1, 5),
+  (2, 6);
+
+INSERT INTO milestone (milestone_id, project_id, title, due_date, claim_deadline) VALUES
+  (1, 1, 'Chapter 1-3', TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 14 DAY), '23:59:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 4 DAY), '23:59:00')),
+  (2, 1, 'Prototype',   TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 35 DAY), '23:59:00'), NULL);
 
 -- Group 1 has 7 tasks (2 done, 2 not claimed yet), Group 2 has 1.
 -- Done tasks always have a work receipt (business rule).
-INSERT INTO task (id, milestone_id, group_id, title, size, points, status, deadline, created_by) VALUES
-  (1, 1, 1, 'Write Chapter 1 introduction', 'M', 3, 'done',        DATE_ADD(CURDATE(), INTERVAL 7 DAY),  3),
-  (2, 1, 1, 'Gather related literature',    'L', 5, 'in_progress', DATE_ADD(CURDATE(), INTERVAL 10 DAY), 3),
-  (3, 1, 1, 'Draft survey questionnaire',   'S', 1, 'done',        DATE_ADD(CURDATE(), INTERVAL 5 DAY),  4),
-  (4, 1, 1, 'Design database ERD',          'M', 3, 'todo',        DATE_ADD(CURDATE(), INTERVAL 12 DAY), 3),
-  (5, 2, 1, 'Prototype login screen',       'L', 5, 'todo',        NULL,                                 5),
-  (6, 1, 2, 'Group 2 project outline',      'M', 3, 'todo',        DATE_ADD(CURDATE(), INTERVAL 6 DAY),  6),
-  (7, 1, 1, 'Edit the reference list',      'S', 1, 'todo',        DATE_ADD(CURDATE(), INTERVAL 9 DAY),  4),
-  (8, 1, 1, 'Prepare the defense slides',   'M', 3, 'todo',        DATE_ADD(CURDATE(), INTERVAL 13 DAY), 5);
+INSERT INTO task (task_id, milestone_id, group_id, created_by, title, size, points, status, deadline, completed_at) VALUES
+  (1, 1, 1, 3, 'Write Chapter 1 introduction', 'medium', 3, 'done',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 7 DAY), '23:59:00'),  DATE_SUB(NOW(), INTERVAL 2 DAY)),
+  (2, 1, 1, 3, 'Gather related literature',    'large',  5, 'in_progress', TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 10 DAY), '23:59:00'), NULL),
+  (3, 1, 1, 4, 'Draft survey questionnaire',   'small',  1, 'done',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 5 DAY), '23:59:00'),  DATE_SUB(NOW(), INTERVAL 1 DAY)),
+  (4, 1, 1, 3, 'Design database ERD',          'medium', 3, 'todo',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 12 DAY), '23:59:00'), NULL),
+  (5, 2, 1, 5, 'Prototype login screen',       'large',  5, 'todo',        NULL,                                                         NULL),
+  (6, 1, 2, 6, 'Group 2 project outline',      'medium', 3, 'todo',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 6 DAY), '23:59:00'),  NULL),
+  (7, 1, 1, 4, 'Edit the reference list',      'small',  1, 'todo',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 9 DAY), '23:59:00'),  NULL),
+  (8, 1, 1, 5, 'Prepare the defense slides',   'medium', 3, 'todo',        TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 13 DAY), '23:59:00'), NULL);
 
-INSERT INTO task_owner (task_id, user_id, owner_type, share_percent) VALUES
-  (1, 3, 'primary', 100),
-  (2, 3, 'primary', 60),
-  (2, 5, 'co',      40),
-  (3, 4, 'primary', 100),
-  (4, 3, 'primary', 100),
-  (5, 5, 'primary', 100),
-  (6, 6, 'primary', 100);
+INSERT INTO task_owner (task_id, user_id, owner_type, share_percent, confirmed_at) VALUES
+  (1, 3, 'primary',  100, NULL),
+  (2, 3, 'primary',  60,  NULL),
+  (2, 5, 'co_owner', 40,  NOW()),
+  (3, 4, 'primary',  100, NULL),
+  (4, 3, 'primary',  100, NULL),
+  (5, 5, 'primary',  100, NULL),
+  (6, 6, 'primary',  100, NULL);
+
+INSERT INTO task_comment (task_id, user_id, comment_text) VALUES
+  (2, 5, 'I will take the local studies, Ana takes the foreign ones.'),
+  (2, 3, 'Deal. Let''s merge them on Friday.');
 
 -- Task 4 already has an early draft attached, so it can no longer be deleted.
 -- Tasks 1 and 3 are done, so they have receipts.
-INSERT INTO work_receipt (task_id, user_id, type, content) VALUES
-  (4, 3, 'link', 'https://example.com/ambag-erd-draft'),
-  (1, 3, 'link', 'https://example.com/chapter-1-draft'),
-  (3, 4, 'note', 'Survey questionnaire shared in the group drive, 15 questions.');
+INSERT INTO work_receipt (receipt_id, task_id, user_id, receipt_type, content) VALUES
+  (1, 4, 3, 'link', 'https://example.com/ambag-erd-draft'),
+  (2, 1, 3, 'link', 'https://example.com/chapter-1-draft'),
+  (3, 3, 4, 'note', 'Survey questionnaire shared in the group drive, 15 questions.');
 
-INSERT INTO activity_event (group_id, user_id, type, ref_id) VALUES
-  (1, 3, 'task_created', 1),
-  (1, 3, 'task_created', 2),
-  (1, 4, 'task_created', 3),
-  (1, 3, 'task_created', 4),
-  (1, 5, 'task_created', 5),
-  (2, 6, 'task_created', 6),
-  (1, 4, 'task_created', 7),
-  (1, 5, 'task_created', 8),
-  (1, 3, 'receipt_added', 4),
-  (1, 3, 'receipt_added', 1),
-  (1, 3, 'task_done', 1),
-  (1, 4, 'receipt_added', 3),
-  (1, 4, 'task_done', 3);
+INSERT INTO activity_event (group_id, user_id, event_type, ref_id, occurred_at, received_at) VALUES
+  (1, 3, 'task_created',  1, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY)),
+  (1, 3, 'task_created',  2, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY)),
+  (1, 4, 'task_created',  3, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+  (1, 3, 'task_created',  4, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+  (1, 5, 'task_created',  5, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+  (2, 6, 'task_created',  6, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+  (1, 4, 'task_created',  7, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+  (1, 5, 'task_created',  8, DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+  (1, 3, 'receipt_added', 4, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+  (1, 3, 'receipt_added', 1, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+  (1, 3, 'task_done',     1, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+  (1, 4, 'receipt_added', 3, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
+  (1, 4, 'task_done',     3, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY));
+
+-- A pending excuse (teacher dashboard "Needs your attention" demo).
+INSERT INTO excuse (excuse_id, group_id, user_id, reason, start_date, end_date, status) VALUES
+  (1, 1, 3, 'illness', DATE_SUB(CURDATE(), INTERVAL 3 DAY), CURDATE(), 'pending');
 
 -- Early-warning flags for the excuse demo.
 -- Ana: 4 open flags in the last 4 days, 1 older open flag, 1 resolved flag.
 -- Ben: 1 open flag (must never be touched by Ana's excuse).
-INSERT INTO flag (group_id, user_id, flag_type, flag_date, status) VALUES
-  (1, 3, 'inactive',        DATE_SUB(CURDATE(), INTERVAL 3 DAY),  'open'),
-  (1, 3, 'inactive',        DATE_SUB(CURDATE(), INTERVAL 2 DAY),  'open'),
-  (1, 3, 'missed_deadline', DATE_SUB(CURDATE(), INTERVAL 1 DAY),  'open'),
-  (1, 3, 'inactive',        CURDATE(),                            'open'),
-  (1, 3, 'no_claims',       DATE_SUB(CURDATE(), INTERVAL 12 DAY), 'open'),
-  (1, 3, 'inactive',        DATE_SUB(CURDATE(), INTERVAL 2 DAY),  'resolved'),
-  (1, 4, 'inactive',        DATE_SUB(CURDATE(), INTERVAL 1 DAY),  'open');
-
--- A pending excuse (teacher dashboard "Needs your attention" demo).
-INSERT INTO excuse (group_id, user_id, reason_type, details, start_date, end_date, status) VALUES
-  (1, 3, 'illness', 'Fever and a doctor''s advice to rest. Medical certificate available.',
-   DATE_SUB(CURDATE(), INTERVAL 3 DAY), CURDATE(), 'pending');
+INSERT INTO flag (group_id, user_id, task_id, milestone_id, flag_type, raised_at, status, resolved_at) VALUES
+  (1, 3, NULL, 1, 'inactive',        DATE_SUB(NOW(), INTERVAL 3 DAY),  'open',     NULL),
+  (1, 3, NULL, 1, 'inactive',        DATE_SUB(NOW(), INTERVAL 2 DAY),  'open',     NULL),
+  (1, 3, 4,    1, 'missed_deadline', DATE_SUB(NOW(), INTERVAL 1 DAY),  'open',     NULL),
+  (1, 3, NULL, 1, 'inactive',        NOW(),                            'open',     NULL),
+  (1, 3, NULL, 1, 'no_claims',       DATE_SUB(NOW(), INTERVAL 12 DAY), 'open',     NULL),
+  (1, 3, NULL, 1, 'inactive',        DATE_SUB(NOW(), INTERVAL 2 DAY),  'resolved', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+  (1, 4, NULL, 1, 'inactive',        DATE_SUB(NOW(), INTERVAL 1 DAY),  'open',     NULL);

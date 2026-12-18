@@ -16,6 +16,7 @@ import { pool, withTransaction } from "../config/db.js";
 import { HttpError } from "../utils/httpError.js";
 import * as userModel from "../models/userModel.js";
 import * as classModel from "../models/classModel.js";
+import { findJoinableClass } from "./classService.js";
 
 const BCRYPT_COST = 12;
 export const TOKEN_LIFETIME_DAYS = 7;
@@ -66,12 +67,8 @@ export async function register({ role, name, email, password, classCode }) {
 
     let joinedClass = null;
     if (role === "student" && classCode) {
-      joinedClass = await classModel.findClassByCode(conn, classCode);
-      if (!joinedClass) {
-        throw new HttpError(400, "Please check the highlighted fields.", {
-          classCode: "We couldn't find a class with that code. Check it with your teacher.",
-        });
-      }
+      // Throws a 400 with a classCode message if the code is wrong or expired.
+      joinedClass = await findJoinableClass(conn, classCode);
     }
 
     let userId;
@@ -110,8 +107,9 @@ export async function logIn({ email, password }) {
   if (row.status === "pending") {
     throw new HttpError(403, "Your teacher account is waiting for approval.");
   }
-  if (row.status !== "active") throw new HttpError(403, "This account is inactive.");
+  if (row.status !== "active") throw new HttpError(403, "This account is deactivated.");
 
+  await userModel.touchLastLogin(pool, row.id);
   return toPublicUser(row);
 }
 

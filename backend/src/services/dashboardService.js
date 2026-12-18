@@ -10,6 +10,7 @@ import { config } from "../config/env.js";
 import { todayInZone } from "../utils/dates.js";
 import { HttpError } from "../utils/httpError.js";
 import * as dashboardModel from "../models/dashboardModel.js";
+import * as adminLogModel from "../models/adminLogModel.js";
 
 /** Rounds to 1 decimal place (claimed points can be 1.5 when shared). */
 function round1(value) {
@@ -158,7 +159,7 @@ export async function getTeacherDashboard(teacherId, requestedClassId) {
       split: members.map((m) => ({ ...m, percent: percent(m.claimedPoints, claimedTotal) })),
       flags: flags
         .filter((f) => f.group_id === g.id)
-        .map((f) => ({ id: f.id, type: f.flag_type, date: f.flag_date, userName: f.user_name })),
+        .map((f) => ({ id: f.id, type: f.flag_type, date: f.raised_at, userName: f.user_name })),
       pendingExcuses: excuses.filter((x) => x.group_id === g.id).length,
     };
   });
@@ -188,7 +189,7 @@ export async function getTeacherDashboard(teacherId, requestedClassId) {
         kind: "excuse",
         userName: x.user_name,
         groupName: x.group_name,
-        reason: x.reason_type,
+        reason: x.reason,
         startDate: x.start_date,
         endDate: x.end_date,
         filedAt: x.created_at,
@@ -200,17 +201,18 @@ export async function getTeacherDashboard(teacherId, requestedClassId) {
 /* ---------- Admin ---------- */
 
 export async function getAdminDashboard() {
-  const [counts, pendingTeachers, totals] = await Promise.all([
+  const [counts, pendingTeachers, totals, recentLog] = await Promise.all([
     dashboardModel.countUsersByRoleAndStatus(pool),
     dashboardModel.findPendingTeachers(pool),
     dashboardModel.countClassesAndProjects(pool),
+    adminLogModel.findRecentEntries(pool, 8),
   ]);
 
   const byRole = { student: 0, teacher: 0, admin: 0 };
-  let inactive = 0;
+  let deactivated = 0;
   for (const row of counts) {
-    if (row.status !== "inactive") byRole[row.role] += Number(row.n);
-    else inactive += Number(row.n);
+    if (row.status !== "deactivated") byRole[row.role] += Number(row.n);
+    else deactivated += Number(row.n);
   }
 
   return {
@@ -218,7 +220,7 @@ export async function getAdminDashboard() {
       students: byRole.student,
       teachers: byRole.teacher,
       admins: byRole.admin,
-      inactive,
+      deactivated,
       pendingTeachers: pendingTeachers.length,
       classes: Number(totals.classes),
       projects: Number(totals.projects),
@@ -228,6 +230,14 @@ export async function getAdminDashboard() {
       name: t.name,
       email: t.email,
       createdAt: t.created_at,
+    })),
+    recentActions: recentLog.map((e) => ({
+      id: e.id,
+      action: e.action,
+      adminName: e.admin_name,
+      targetName: e.target_name,
+      targetRole: e.target_role,
+      at: e.created_at,
     })),
   };
 }

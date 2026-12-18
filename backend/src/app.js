@@ -10,6 +10,8 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import classRoutes from "./routes/classRoutes.js";
+import groupRoutes from "./routes/groupRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -34,6 +36,8 @@ export function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/admin", adminRoutes);
+  app.use("/api/classes", classRoutes);
+  app.use("/api", groupRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

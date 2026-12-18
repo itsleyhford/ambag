@@ -11,7 +11,7 @@ const email = z
   .trim()
   .toLowerCase()
   .min(1, { error: "Enter your email." })
-  .max(254, { error: "This email is too long." })
+  .max(150, { error: "Use an email of 150 characters or fewer." })
   .pipe(z.email({ error: "Enter a valid email, like name@school.edu." }));
 
 // bcrypt only reads the first 72 BYTES of a password, so longer ones are
@@ -32,7 +32,7 @@ export const registerSchema = z.object({
     .string({ error: "Enter your full name." })
     .trim()
     .min(2, { error: "Enter your full name." })
-    .max(80, { error: "Use 80 characters or fewer." }),
+    .max(100, { error: "Use 100 characters or fewer." }),
   email,
   password: newPassword,
   // Optional for students; ignored for teachers. Stored codes are UPPERCASE.
@@ -40,8 +40,7 @@ export const registerSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .max(12, { error: "Class codes are 12 characters or fewer." })
-    .regex(/^[A-Z0-9-]*$/, { error: "Class codes use only letters, numbers and dashes." })
+    .regex(/^([A-Z0-9]{8})?$/, { error: "Class codes are 8 letters or numbers." })
     .optional()
     .transform((value) => value || undefined),
   agreed: z.literal(true, { error: "Please tick this box to continue." }),
@@ -78,5 +77,70 @@ export const userIdParams = z.object({
 });
 
 export const accountStatusSchema = z.object({
-  status: z.enum(["active", "inactive"], { error: "Choose active or inactive." }),
+  status: z.enum(["active", "deactivated"], { error: "Choose active or deactivated." }),
+});
+
+/* ---------- Classes, projects and groups ---------- */
+
+/** "YYYY-MM-DD" that is a real calendar date (no Feb 30). */
+const dateOnly = (message) =>
+  z
+    .string({ error: message })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: message })
+    .refine((value) => {
+      const d = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+    }, { error: message });
+
+export const createClassSchema = z.object({
+  className: z
+    .string({ error: "Enter a class name." })
+    .trim()
+    .min(2, { error: "Enter a class name." })
+    .max(100, { error: "Use 100 characters or fewer." }),
+});
+
+export const joinClassSchema = z.object({
+  classCode: z
+    .string({ error: "Enter the class code." })
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{8}$/, { error: "Class codes are 8 letters or numbers." }),
+});
+
+const milestoneInput = z.object({
+  title: z
+    .string({ error: "Enter a milestone title." })
+    .trim()
+    .min(2, { error: "Enter a milestone title." })
+    .max(150, { error: "Use 150 characters or fewer." }),
+  dueDate: dateOnly("Pick a due date."),
+  claimDeadline: z
+    .union([dateOnly("Pick a valid date."), z.literal(""), z.null()])
+    .optional()
+    .transform((value) => value || undefined),
+});
+
+export const createProjectSchema = z.object({
+  title: z
+    .string({ error: "Enter a project title." })
+    .trim()
+    .min(2, { error: "Enter a project title." })
+    .max(150, { error: "Use 150 characters or fewer." }),
+  milestones: z
+    .array(milestoneInput, { error: "Add at least one milestone." })
+    .min(1, { error: "Add at least one milestone." })
+    .max(10, { error: "Use 10 milestones or fewer." }),
+});
+
+export const createGroupSchema = z.object({
+  groupName: z
+    .string({ error: "Enter a group name." })
+    .trim()
+    .min(1, { error: "Enter a group name." })
+    .max(50, { error: "Use 50 characters or fewer." }),
+});
+
+export const addMemberSchema = z.object({
+  userId: z.coerce.number({ error: "Choose a student." }).int().positive({ error: "Choose a student." }),
 });

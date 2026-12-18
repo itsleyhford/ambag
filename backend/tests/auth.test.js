@@ -59,7 +59,7 @@ test("the same email with different case and spaces is a duplicate (409)", async
 test("a valid class code enrolls the new student", async () => {
   const res = await request(app)
     .post("/api/auth/register")
-    .send(newStudent({ email: "juan@school.test", classCode: " ambag3a " }));
+    .send(newStudent({ email: "juan@school.test", classCode: " ambag03a " }));
   assert.equal(res.status, 201);
   assert.equal(res.body.className, "BSIT-3A Capstone");
   const rows = await q("SELECT class_id FROM enrollment WHERE user_id = ?", [res.body.user.id]);
@@ -69,10 +69,10 @@ test("a valid class code enrolls the new student", async () => {
 test("a wrong class code creates NO account (transaction rolled back)", async () => {
   const res = await request(app)
     .post("/api/auth/register")
-    .send(newStudent({ email: "nocode@school.test", classCode: "NOPE99" }));
+    .send(newStudent({ email: "nocode@school.test", classCode: "NOPE9999" }));
   assert.equal(res.status, 400);
   assert.ok(res.body.fields.classCode);
-  const rows = await q("SELECT id FROM `user` WHERE email = ?", ["nocode@school.test"]);
+  const rows = await q("SELECT user_id FROM `user` WHERE email = ?", ["nocode@school.test"]);
   assert.equal(rows.length, 0);
 });
 
@@ -127,6 +127,8 @@ test("login, /me and logout work with the cookie", async () => {
     .send({ email: " Ana@Ambag.test", password: DEMO_PASSWORD });
   assert.equal(login.status, 200);
   const cookie = tokenCookie(login);
+  const [{ last_login: lastLogin }] = await q("SELECT last_login FROM `user` WHERE email = 'ana@ambag.test'");
+  assert.ok(lastLogin, "last_login is recorded");
 
   const me = await request(app).get("/api/auth/me").set("Cookie", cookie.split(";")[0]);
   assert.equal(me.status, 200);
@@ -151,7 +153,7 @@ test("a deactivated account loses access right away", async () => {
     .post("/api/auth/login")
     .send({ email: "ben@ambag.test", password: DEMO_PASSWORD });
   const cookie = tokenCookie(login).split(";")[0];
-  await q("UPDATE `user` SET status = 'inactive' WHERE email = ?", ["ben@ambag.test"]);
+  await q("UPDATE `user` SET status = 'deactivated' WHERE email = ?", ["ben@ambag.test"]);
   const me = await request(app).get("/api/auth/me").set("Cookie", cookie);
   assert.equal(me.status, 401);
 });

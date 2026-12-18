@@ -34,7 +34,7 @@ test("withTransaction rolls back everything when the work throws", async () => {
   const [{ n: before }] = await q("SELECT COUNT(*) AS n FROM activity_event");
   await assert.rejects(
     withTransaction(async (conn) => {
-      await conn.query("INSERT INTO activity_event (group_id, user_id, type) VALUES (1, 3, 'rollback_test')");
+      await conn.query("INSERT INTO activity_event (group_id, user_id, event_type) VALUES (1, 3, 'rollback_test')");
       throw new Error("simulated failure");
     }),
     /simulated failure/
@@ -48,4 +48,11 @@ test("todayInZone uses Manila time, not UTC", () => {
   assert.equal(todayInZone("Asia/Manila", new Date("2026-12-01T17:30:00Z")), "2026-12-02");
   assert.equal(addDays("2026-12-02", -7), "2026-11-25");
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+});
+
+test("schema has all 29 tables of ERD v2", async () => {
+  const [{ n }] = await q(
+    "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
+  );
+  assert.equal(Number(n), 29);
 });

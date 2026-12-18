@@ -12,3 +12,14 @@ export const authLimiter = rateLimit({
   skip: () => config.isTest,
   message: { error: "Too many attempts. Please wait 15 minutes and try again." },
 });
+
+// Joining a class: 20 tries per 15 minutes per IP, so class codes can't be
+// found by guessing.
+export const joinLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: () => config.isTest,
+  message: { error: "Too many tries. Please wait 15 minutes and try again." },
+});
