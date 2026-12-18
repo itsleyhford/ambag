@@ -16,6 +16,8 @@ import taskRoutes from "./routes/taskRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import excuseRoutes from "./routes/excuseRoutes.js";
+import caseRoutes from "./routes/caseRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -46,6 +48,8 @@ export function createApp() {
   app.use("/api", activityRoutes);
   app.use("/api", ratingRoutes);
   app.use("/api", reportRoutes);
+  app.use("/api", excuseRoutes);
+  app.use("/api", caseRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

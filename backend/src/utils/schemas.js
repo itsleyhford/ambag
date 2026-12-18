@@ -279,3 +279,44 @@ export const reportDecisionSchema = z.discriminatedUnion("decision", [
       .max(500, { error: "Keep the note under 500 characters." }),
   }),
 ]);
+
+/** A student's excuse request. `reason` is a preset key or the student's own words. */
+export const excuseSchema = z.object({
+  reason: z
+    .string({ error: "Tell your teacher the reason." })
+    .trim()
+    .min(3, { error: "Tell your teacher the reason." })
+    .max(255, { error: "Use 255 characters or fewer." }),
+  startDate: dateOnly("Pick a start date."),
+  endDate: dateOnly("Pick an end date."),
+});
+
+/** The teacher's review. A rejection needs a short note for the student. */
+export const excuseReviewSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("approved"),
+    note: z
+      .string()
+      .trim()
+      .max(500, { error: "Use 500 characters or fewer." })
+      .optional()
+      .transform((v) => v || undefined),
+  }),
+  z.object({
+    decision: z.literal("rejected"),
+    note: z
+      .string({ error: "Tell the student why." })
+      .trim()
+      .min(5, { error: "Tell the student why." })
+      .max(500, { error: "Use 500 characters or fewer." }),
+  }),
+]);
+
+/** Resolving a mismatch case needs a short note (feature 7.4). */
+export const resolveCaseSchema = z.object({
+  note: z
+    .string({ error: "Add a short note on what you found." })
+    .trim()
+    .min(5, { error: "Add a short note on what you found." })
+    .max(500, { error: "Use 500 characters or fewer." }),
+});

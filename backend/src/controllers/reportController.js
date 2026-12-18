@@ -16,3 +16,7 @@ export async function close(req, res) {
 export async function decide(req, res) {
   res.json(await reportService.decide(req.user, req.params.reportId, req.body));
 }
+
+export async function myResults(req, res) {
+  res.json(await reportService.getMyResults(req.user));
+}

@@ -224,3 +224,50 @@ export async function decide(user, reportId, { decision, finalFactor, note }) {
     return { id: reportId, decision, finalFactor: final, note: note || null };
   });
 }
+
+/* ---------- Student: my results ---------- */
+
+/**
+ * "My results" (feature 4.3, decisions doc 2026-11-05): after the teacher
+ * finalizes a milestone, a student sees their OWN effort points, which tasks
+ * counted, and which were late. Never the peer score, ratings, factor,
+ * confidence, flags or other members' data.
+ */
+export async function getMyResults(user) {
+  if (user.role !== "student") throw new HttpError(403, "Only students have results.");
+  const milestones = await reportModel.findFinalizedForStudent(pool, user.id);
+  const results = [];
+  for (const m of milestones) {
+    const [tasks, excuses] = await Promise.all([
+      reportModel.findOwnedTaskDetails(pool, m.milestoneId, m.groupId, user.id),
+      reportModel.findApprovedExcuses(pool, m.groupId),
+    ]);
+    const mine = excuses.filter((x) => x.userId === user.id);
+    const rows = tasks.map((t) => {
+      const day = t.deadline.slice(0, 10);
+      const excused = mine.some((x) => x.startDate <= day && day <= x.endDate);
+      const onTime = t.status === "done" && t.completedAt && wallClockInZone(config.appTimezone, t.completedAt) <= t.deadline;
+      return {
+        id: t.id,
+        title: t.title,
+        points: t.points,
+        share: t.share,
+        earned: t.status === "done" ? Math.round(t.points * t.share) / 100 : 0,
+        status: t.status,
+        deadline: t.deadline,
+        timing: excused ? "excused" : onTime ? "on_time" : t.status === "done" ? "late" : "unfinished",
+      };
+    });
+    results.push({
+      milestoneId: m.milestoneId,
+      milestoneTitle: m.milestoneTitle,
+      projectTitle: m.projectTitle,
+      groupName: m.groupName,
+      finalizedAt: m.finalizedAt,
+      points: Math.round(rows.reduce((s, r) => s + r.earned, 0) * 100) / 100,
+      tasks: rows,
+      late: rows.filter((r) => r.timing === "late" || r.timing === "unfinished").length,
+    });
+  }
+  return { results };
+}

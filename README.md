@@ -62,6 +62,10 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/ratings` | Student: rate teammates 1–5 on reliability, effort, quality and collaboration |
 | `/reports` | Teacher: milestones of their classes and the state of each fairness report |
 | `/milestones/:milestoneId/report` | Teacher: rating progress, Close milestone, then the fairness report with Accept / Edit / Ignore |
+| `/excuse` | Student: request an excuse (up to 7 days back) and see its status and the teacher's note |
+| `/excuses` | Teacher: approve or reject excuses (a rejection needs a note) |
+| `/results` | Student: own points, tasks and late tasks after the teacher decides (no peer score) |
+| `/cases` | Teacher: case review queue: early-warning flags and logs-vs-ratings cases |
 
 ## API so far
 
@@ -104,6 +108,14 @@ cookie works without extra settings. `frontend/.env.example` explains
 | GET | `/api/milestones/:milestoneId/report` | Teacher: rating progress and who rated whom; after closing, scores, factor, confidence and "explain this score" |
 | POST | `/api/milestones/:milestoneId/close` | Teacher: close a milestone, lock its ratings, run the reliability check and make the report |
 | PATCH | `/api/reports/:reportId` | Teacher: `accepted`, `edited` (factor 0.50–1.50 and a note required) or `ignored` |
+| GET | `/api/results` | Student: own finalized results only (points, tasks, timing; never peer scores or the factor) |
+| GET | `/api/excuses/mine` | Student: own excuses and the earliest allowed start date per group |
+| POST | `/api/groups/:groupId/excuses` | Student member: file an excuse (start at most `class.backdate_limit_days` back, no overlap) |
+| GET | `/api/excuses` | Teacher: excuses in own classes, pending first |
+| PATCH | `/api/excuses/:excuseId` | Teacher: `approved` or `rejected` (note required), once. Approving marks flags inside the dates `excused` |
+| GET | `/api/cases` | Teacher: runs the flag check, then lists open flags and mismatch cases |
+| POST | `/api/flags/:flagId/resolve` | Teacher: mark a flag resolved (kept, not deleted) |
+| POST | `/api/cases/:caseId/resolve` | Teacher: resolve a mismatch case with a note |
 
 Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
 
@@ -122,3 +134,13 @@ When the teacher closes a milestone, AMBAG makes one report row per member (see 
 - **Rating reliability check:** a rater who gave every teammate the same scores, two members who gave each other all 5s that nobody else agrees with, and a rating 2+ points below the other raters get weight 0.5. The rating is kept, with the reason.
 
 AMBAG never sets a grade. The teacher accepts, edits (with a note) or ignores each factor.
+
+## Early-warning flags
+
+TiDB has no scheduled jobs, so the flag check runs when a teacher opens **Case review** (or presses "Check now"). Running it again never raises the same flag twice. It raises:
+
+- **Inactive:** a member has no log entry for `project.inactive_days` days (default 5).
+- **Missed deadline:** a task the member owns is past its deadline and not Done.
+- **No claims:** after the claim deadline, a member who claimed nothing, and each task nobody claimed (never auto-assigned).
+
+Days covered by an approved excuse never raise Inactive or Missed deadline flags. Students never see flags.

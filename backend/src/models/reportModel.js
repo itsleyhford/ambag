@@ -147,3 +147,39 @@ export async function findMilestonesOfTeacher(db, teacherId) {
   );
   return rows;
 }
+
+/**
+ * A student's milestones whose report the teacher has finalized, with the
+ * group they were in. Scores, factor, confidence and notes are NOT selected:
+ * students never receive them (decisions doc, 2026-11-05).
+ */
+export async function findFinalizedForStudent(db, userId) {
+  const [rows] = await db.query(
+    `SELECT m.milestone_id AS milestoneId, m.title AS milestoneTitle, m.due_date AS dueDate,
+            p.title AS projectTitle, g.group_id AS groupId, g.group_name AS groupName, f.finalized_at AS finalizedAt
+       FROM fairness_report f
+       JOIN milestone m     ON m.milestone_id = f.milestone_id
+       JOIN project p       ON p.project_id = m.project_id
+       JOIN project_group g ON g.project_id = p.project_id
+       JOIN group_member gm ON gm.group_id = g.group_id AND gm.user_id = f.user_id
+      WHERE f.user_id = ? AND f.finalized_at IS NOT NULL
+      ORDER BY m.due_date DESC, m.milestone_id DESC`,
+    [userId]
+  );
+  return rows;
+}
+
+/** The tasks one member owned in a milestone, with their share. */
+export async function findOwnedTaskDetails(db, milestoneId, groupId, userId) {
+  const [rows] = await db.query(
+    `SELECT t.task_id AS id, t.title, t.points, o.share_percent AS share, t.status,
+            COALESCE(t.deadline, m.due_date) AS deadline, t.completed_at AS completedAt
+       FROM task t
+       JOIN task_owner o ON o.task_id = t.task_id AND o.user_id = ?
+       JOIN milestone m  ON m.milestone_id = t.milestone_id
+      WHERE t.milestone_id = ? AND t.group_id = ?
+      ORDER BY t.task_id`,
+    [userId, milestoneId, groupId]
+  );
+  return rows;
+}

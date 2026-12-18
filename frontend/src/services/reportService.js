@@ -10,3 +10,6 @@ export const closeMilestone = (milestoneId) => apiRequest(`/milestones/${id(mile
 
 /** decision: "accepted" | "edited" | "ignored"; edited needs finalFactor and note. */
 export const decideReport = (reportId, body) => apiRequest(`/reports/${id(reportId)}`, { method: "PATCH", body });
+
+/** Students: their own finalized results (no peer score, no factor). */
+export const getMyResults = () => apiRequest("/results");

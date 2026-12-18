@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useApi } from "../hooks/useApi.js";
 import { getTeacherDashboard } from "../services/dashboardService.js";
-import { firstName, formatDay, formatTimestamp } from "../services/format.js";
+import { excuseReasonLabel, firstName, formatDay, formatTimestamp } from "../services/format.js";
 import StatCard from "../components/StatCard.jsx";
 import ProgressBar from "../components/ProgressBar.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
@@ -19,13 +19,6 @@ const FLAG_LABEL = {
   imbalance: "Imbalance",
 };
 
-const REASON_LABEL = {
-  illness: "Illness",
-  power_outage: "Power outage",
-  no_internet: "No internet",
-  family_emergency: "Family emergency",
-  other: "Other",
-};
 
 // Segment colors for the contribution split (theme colors only).
 const SPLIT_COLORS = ["bg-forest", "bg-amber", "bg-sloth", "bg-leaf", "bg-gold", "bg-ink"];
@@ -202,7 +195,7 @@ export default function TeacherDashboard() {
                     <div className="text-sm">
                       <p className="font-semibold">Excuse from {item.userName}</p>
                       <p className="text-ink/75">
-                        {REASON_LABEL[item.reason] ?? item.reason} · {formatDay(item.startDate)}–{formatDay(item.endDate)} · {item.groupName}
+                        {excuseReasonLabel(item.reason)} · {formatDay(item.startDate)}–{formatDay(item.endDate)} · {item.groupName}
                       </p>
                       <p className="text-xs text-ink/65">Filed {formatTimestamp(item.filedAt)}</p>
                     </div>
@@ -211,7 +204,9 @@ export default function TeacherDashboard() {
               </ul>
             )}
             {attention.length > 0 && (
-              <p className="mt-5 text-xs text-ink/70">Approving or rejecting excuses opens on the Excuses page, which we build next.</p>
+              <Link to="/excuses" className="mt-5 inline-block text-sm font-semibold text-leaf hover:text-forest">
+                Review excuses →
+              </Link>
             )}
           </section>
 

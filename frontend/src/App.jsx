@@ -19,6 +19,10 @@ import ContributionLogPage from "./pages/ContributionLogPage.jsx";
 import PeerRatingPage from "./pages/PeerRatingPage.jsx";
 import ReportsPage from "./pages/ReportsPage.jsx";
 import FairnessReportPage from "./pages/FairnessReportPage.jsx";
+import ExcuseRequestPage from "./pages/ExcuseRequestPage.jsx";
+import ExcusesPage from "./pages/ExcusesPage.jsx";
+import CaseReviewPage from "./pages/CaseReviewPage.jsx";
+import MyResultsPage from "./pages/MyResultsPage.jsx";
 
 function RootLayout() {
   return (
@@ -125,6 +129,38 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <FairnessReportPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/excuse",
+        element: (
+          <ProtectedRoute>
+            <ExcuseRequestPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/excuses",
+        element: (
+          <ProtectedRoute>
+            <ExcusesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/cases",
+        element: (
+          <ProtectedRoute>
+            <CaseReviewPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/results",
+        element: (
+          <ProtectedRoute>
+            <MyResultsPage />
           </ProtectedRoute>
         ),
       },

@@ -112,3 +112,28 @@ export function dayHeading(value) {
 export function formatTime(value) {
   return new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit" }).format(toDate(value));
 }
+
+/** Preset excuse reasons. A student can also type their own reason. */
+export const EXCUSE_REASONS = [
+  ["illness", "Illness"],
+  ["family_emergency", "Family emergency"],
+  ["power_outage", "Power outage"],
+  ["no_internet", "No internet"],
+  ["school_event", "School activity"],
+];
+
+export function excuseReasonLabel(reason) {
+  return EXCUSE_REASONS.find(([key]) => key === reason)?.[1] ?? reason;
+}
+
+/** "Dec 14–Dec 16" or "Dec 14" when it's one day. */
+export function dateRange(start, end) {
+  return start === end ? formatDay(start) : `${formatDay(start)}–${formatDay(end)}`;
+}
+
+export const FLAG_LABEL = {
+  inactive: "Inactive",
+  missed_deadline: "Missed deadline",
+  no_claims: "No claims",
+  imbalance: "Workload imbalance",
+};
