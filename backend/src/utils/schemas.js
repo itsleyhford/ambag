@@ -373,3 +373,25 @@ export const projectSettingsSchema = z
     backdateDays: pct("Excuse backdate limit", 0, 30),
   })
   .refine((s) => s.wEffort + s.wPeer + s.wTimely === 100, { error: "The three weights must add up to 100.", path: ["wEffort"] });
+
+/** The logged-in user changes their own password. */
+export const changePasswordSchema = z.object({
+  currentPassword: z
+    .string({ error: "Enter your current password." })
+    .min(1, { error: "Enter your current password." })
+    .max(200, { error: "Enter your current password." }),
+  newPassword,
+});
+
+/** Admin account search: ?q=ana&role=student&status=active&page=2 */
+export const adminUserQuery = z.object({
+  q: z.string().trim().max(100).optional().catch(undefined),
+  role: z.enum(["student", "teacher", "admin"]).optional().catch(undefined),
+  status: z.enum(["pending", "active", "deactivated"]).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(10000).optional().catch(undefined),
+});
+
+/** Admin log: ?userId=5 shows only actions on that account. */
+export const adminLogQuery = z.object({
+  userId: z.coerce.number().int().positive().optional().catch(undefined),
+});

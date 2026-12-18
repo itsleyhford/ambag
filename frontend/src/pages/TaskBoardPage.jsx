@@ -8,7 +8,7 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
 import { claimTask, createTask, getBoard } from "../services/taskService.js";
-import { SIZE_LABEL, STATUS_LABEL, formatDay } from "../services/format.js";
+import { QUEUED_TEXT, SIZE_LABEL, STATUS_LABEL, formatDay } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
 import Avatar from "../components/Avatar.jsx";
 import TextField from "../components/TextField.jsx";
@@ -181,8 +181,8 @@ function Board({ groupId, header }) {
     setBusyId(task.id);
     setNotice(null);
     try {
-      await claimTask(task.id);
-      setNotice({ tone: "ok", text: `You claimed "${task.title}".` });
+      const result = await claimTask(task.id, task.title);
+      setNotice({ tone: "ok", text: result?.queued ? QUEUED_TEXT : `You claimed "${task.title}".` });
       reload();
     } catch (err) {
       setNotice({ tone: "error", text: err.message });

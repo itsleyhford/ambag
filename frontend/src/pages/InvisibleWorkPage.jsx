@@ -8,7 +8,7 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
 import { decideAsTeacher, decideAsTeammate, getInvisibleWork, logInvisibleWork } from "../services/invisibleService.js";
-import { formatTimestamp } from "../services/format.js";
+import { QUEUED_TEXT, formatTimestamp } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
 import Avatar from "../components/Avatar.jsx";
 import StudentGroupPicker from "../components/StudentGroupPicker.jsx";
@@ -46,10 +46,10 @@ function LogForm({ data, groupId, onLogged }) {
     if (found.description) return;
     setBusy(true);
     try {
-      await logInvisibleWork(groupId, { milestoneId: Number(milestoneId), description: description.trim(), points });
+      const result = await logInvisibleWork(groupId, { milestoneId: Number(milestoneId), description: description.trim(), points });
       setDescription("");
       setPoints(1);
-      setStatus({ tone: "ok", text: "Logged. Ask a teammate to confirm it." });
+      setStatus({ tone: "ok", text: result?.queued ? QUEUED_TEXT : "Logged. Ask a teammate to confirm it." });
       onLogged();
     } catch (err) {
       setErrors(err.fields ?? {});
@@ -134,6 +134,7 @@ function LogForm({ data, groupId, onLogged }) {
 function Entry({ entry, data, youId, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [queued, setQueued] = useState(false);
   const s = STATUS[entry.status];
   const teacherDecided = entry.status === "approved" || entry.status === "rejected";
   const canDecide = data.role === "student" && entry.userId !== youId && !teacherDecided && !entry.milestoneClosed;
@@ -143,7 +144,8 @@ function Entry({ entry, data, youId, onChanged }) {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      const result = await action();
+      if (result?.queued) setQueued(true);
       onChanged();
     } catch (err) {
       setError(err.message);
@@ -177,6 +179,11 @@ function Entry({ entry, data, youId, onChanged }) {
           {error && (
             <p role="alert" className="mt-1 text-sm text-danger">
               {error}
+            </p>
+          )}
+          {queued && (
+            <p role="status" className="mt-1 text-sm font-medium text-forest">
+              {QUEUED_TEXT}
             </p>
           )}
         </div>

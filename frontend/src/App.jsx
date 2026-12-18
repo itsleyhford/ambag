@@ -25,6 +25,8 @@ import CaseReviewPage from "./pages/CaseReviewPage.jsx";
 import MyResultsPage from "./pages/MyResultsPage.jsx";
 import InvisibleWorkPage from "./pages/InvisibleWorkPage.jsx";
 import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
+import AccountsPage from "./pages/AccountsPage.jsx";
+import ChangePasswordPage from "./pages/ChangePasswordPage.jsx";
 
 function RootLayout() {
   return (
@@ -187,6 +189,22 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <ProjectSettingsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/accounts",
+        element: (
+          <ProtectedRoute>
+            <AccountsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/change-password",
+        element: (
+          <ProtectedRoute>
+            <ChangePasswordPage />
           </ProtectedRoute>
         ),
       },

@@ -11,17 +11,19 @@ export async function addEntry(db, { adminId, targetUserId, action }) {
   return result.insertId;
 }
 
-/** Latest admin actions, newest first, with both names. */
-export async function findRecentEntries(db, limit) {
+/** Latest admin actions, newest first, with both names. Optionally one account only. */
+export async function findRecentEntries(db, limit, targetUserId = null) {
   const [rows] = await db.query(
     `SELECT l.log_id AS id, l.action, l.created_at,
+            l.target_user_id AS target_id,
             a.full_name AS admin_name, t.full_name AS target_name, t.role AS target_role
        FROM admin_log l
        JOIN \`user\` a ON a.user_id = l.admin_id
        JOIN \`user\` t ON t.user_id = l.target_user_id
+      WHERE (? IS NULL OR l.target_user_id = ?)
       ORDER BY l.created_at DESC, l.log_id DESC
       LIMIT ?`,
-    [limit]
+    [targetUserId, targetUserId, limit]
   );
   return rows;
 }

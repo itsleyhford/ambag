@@ -2,11 +2,27 @@
 // SQL for `activity_event`, the contribution log. It is APPEND-ONLY: this
 // file has INSERT and SELECT only. A correction is a new row that points to
 // the old one through corrects_event_id.
+import { getRequestContext } from "../utils/requestContext.js";
 
+/**
+ * Adds one log entry. If this request was queued while offline (see
+ * middleware/offlineSync.js), the entry keeps the device time and is marked
+ * synced_later, and is_verified = 0 when that time can't be trusted.
+ */
 export async function addEvent(db, { groupId, userId, eventType, refId = null, source = "app" }) {
+  const { offline } = getRequestContext();
+  if (!offline) {
+    const [result] = await db.query(
+      "INSERT INTO activity_event (group_id, user_id, event_type, ref_id, source) VALUES (?, ?, ?, ?, ?)",
+      [groupId, userId, eventType, refId, source]
+    );
+    return result.insertId;
+  }
   const [result] = await db.query(
-    "INSERT INTO activity_event (group_id, user_id, event_type, ref_id, source) VALUES (?, ?, ?, ?, ?)",
-    [groupId, userId, eventType, refId, source]
+    `INSERT INTO activity_event
+       (group_id, user_id, event_type, ref_id, source, occurred_at, synced_later, is_verified)
+     VALUES (?, ?, ?, ?, 'offline', ?, 1, ?)`,
+    [groupId, userId, eventType, refId, offline.occurredAt, offline.isVerified ? 1 : 0]
   );
   return result.insertId;
 }

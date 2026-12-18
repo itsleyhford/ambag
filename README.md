@@ -68,6 +68,8 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/cases` | Teacher: case review queue: early-warning flags, logs-vs-ratings cases and disputed invisible work |
 | `/invisible` | Student: log invisible work (research, interviews, coordination) and confirm or dispute teammates' entries |
 | `/groups/:groupId/invisible` | Teacher: a group's invisible work with Approve / Reject |
+| `/accounts` | Admin: search accounts, approve/decline teachers, deactivate/reactivate, reset passwords, admin log |
+| `/change-password` | Everyone: change your password (forced after an admin reset) |
 | `/projects/:projectId/settings` | Teacher: score weights, factor range and thresholds for one project, backdate limit for the class |
 
 ## API so far
@@ -123,12 +125,35 @@ cookie works without extra settings. `frontend/.env.example` explains
 | POST | `/api/groups/:groupId/invisible` | Student member: log invisible work (1–5 points) on an open milestone |
 | POST | `/api/invisible/:workId/decision` | Teammate (not the author): `confirmed` or `disputed` |
 | PATCH | `/api/invisible/:workId` | Class teacher: `approved` or `rejected` (final) |
+| POST | `/api/auth/password` | Logged in: change your own password (current password required) |
+| GET | `/api/admin/users` | Admin: `?q=` name/email, `role`, `status`, `page` (20 per page) |
+| POST | `/api/admin/users/:userId/reset-password` | Admin: one-time temporary password (shown once, never stored in plain text); the user must set a new one |
+| GET | `/api/admin/log` | Admin: latest admin actions, `?userId=` for one account |
 | GET | `/api/projects/:projectId/settings` | Class teacher: the project's weights and thresholds |
 | PUT | `/api/projects/:projectId/settings` | Class teacher: save them (weights must add up to 100) |
 
 Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
 
 Work-receipt files: PDF, Word, Excel, PowerPoint, PNG or JPG up to `MAX_UPLOAD_MB` (10 MB). The server checks the file's first bytes, not just its name, and saves it under a random name in `UPLOAD_DIR` (`backend/uploads/`, ignored by Git).
+
+## Offline mode
+
+When the connection drops, AMBAG keeps working in the open tab:
+
+- Pages show the last data loaded on this device (saved in the browser's localStorage, per user, wiped at log out).
+- Claiming a task, moving it, comments, link and note receipts, and logging or confirming invisible work are saved in an **offline queue** on the device. File receipts need a connection.
+- When the connection is back, the queue is sent in order with the header `X-Offline-At` (the device time of each change). The server checks every change again. A change it refuses (for example a task someone else claimed first) is listed in the bar so the student knows.
+- In the contribution log those entries have `source = 'offline'`, `synced_later = 1` and show "Synced later". If the device time is more than 72 hours old or in the future, `is_verified = 0` and the log shows "Time not verified".
+- The device time is used for the log only. Deadlines and on-time scores always use the server clock, because a device clock can be changed.
+
+Reloading the page while offline is not supported yet (that needs a service worker), so keep the tab open.
+
+## Admin accounts
+
+- Admins can't change their own account or other admin accounts.
+- Deactivating blocks login and every open session right away (the account is checked on every request).
+- A password reset sets `user.must_change_password = 1`. Until the person picks a new password, the server answers 403 on every route except `/api/auth/me` and `/api/auth/password`.
+- Every approve, decline, deactivate, reactivate and reset is written to `admin_log` in the same transaction.
 
 ## How the fairness report works
 

@@ -7,6 +7,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { config } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { offlineSync } from "./middleware/offlineSync.js";
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -36,6 +37,8 @@ export function createApp() {
   );
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
+  // Changes queued while offline carry their device time (see offlineSync.js).
+  app.use(offlineSync);
 
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });

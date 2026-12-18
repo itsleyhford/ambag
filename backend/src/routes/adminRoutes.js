@@ -4,7 +4,7 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { HttpError } from "../utils/httpError.js";
-import { userIdParams, accountStatusSchema } from "../utils/schemas.js";
+import { userIdParams, accountStatusSchema, adminUserQuery, adminLogQuery } from "../utils/schemas.js";
 import * as adminController from "../controllers/adminController.js";
 
 const router = Router();
@@ -19,6 +19,9 @@ function parseUserId(req, res, next) {
   next();
 }
 
+router.get("/users", validate(adminUserQuery, "query"), adminController.listUsers);
+router.get("/log", validate(adminLogQuery, "query"), adminController.listLog);
+router.post("/users/:userId/reset-password", parseUserId, adminController.resetPassword);
 router.patch("/users/:userId/status", parseUserId, validate(accountStatusSchema), adminController.setStatus);
 
 export default router;

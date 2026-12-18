@@ -21,3 +21,24 @@ export function setAccountStatus(userId, status) {
     body: { status },
   });
 }
+
+/** Admin: search accounts. filters = { q, role, status, page } */
+export function searchAccounts({ q, role, status, page }) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (role) params.set("role", role);
+  if (status) params.set("status", status);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return apiRequest(`/admin/users${query ? `?${query}` : ""}`);
+}
+
+/** Admin: give an account a one-time temporary password. */
+export function resetAccountPassword(userId) {
+  return apiRequest(`/admin/users/${encodeURIComponent(userId)}/reset-password`, { method: "POST" });
+}
+
+/** Admin: latest actions in the admin log (optionally for one account). */
+export function getAdminLog(userId) {
+  return apiRequest(`/admin/log${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`);
+}

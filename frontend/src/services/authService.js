@@ -17,3 +17,8 @@ export function register(form) {
 export function logOut() {
   return apiRequest("/auth/logout", { method: "POST" });
 }
+
+/** Change your own password (also used after an admin reset). */
+export function changePassword({ currentPassword, newPassword }) {
+  return apiRequest("/auth/password", { method: "POST", body: { currentPassword, newPassword } });
+}

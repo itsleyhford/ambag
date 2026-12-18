@@ -2,20 +2,14 @@
 // Admins manage ACCOUNTS only (design decision 2026-11-05): system numbers
 // and teacher sign-ups waiting for approval. No grades, ratings or group work.
 import { useState } from "react";
+import { Link } from "react-router";
 import { useApi } from "../hooks/useApi.js";
 import { getAdminDashboard, setAccountStatus } from "../services/dashboardService.js";
-import { formatTimestamp } from "../services/format.js";
+import { ADMIN_ACTION_TEXT as ACTION_TEXT, formatTimestamp } from "../services/format.js";
 import Avatar from "../components/Avatar.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { ErrorState, LoadingState } from "../components/PageState.jsx";
 
-// How each admin_log action reads in a sentence: "<admin> approved <user>".
-const ACTION_TEXT = {
-  approve_teacher: "approved the teacher account of",
-  decline_teacher: "declined the teacher sign-up of",
-  deactivate: "deactivated",
-  reactivate: "reactivated",
-};
 
 export default function AdminDashboard() {
   const { data, error, loading, reload } = useApi(() => getAdminDashboard(), "admin");
@@ -61,7 +55,12 @@ export default function AdminDashboard() {
           <h2 id="pending-title" className="text-lg font-semibold">
             Teachers waiting for approval
           </h2>
-          <p className="text-sm text-ink/70">Check that each person really teaches at your school.</p>
+          <p className="text-sm text-ink/70">
+            Check that each person really teaches at your school.{" "}
+            <Link to="/accounts" className="font-semibold text-leaf hover:text-forest">
+              All accounts →
+            </Link>
+          </p>
         </div>
 
         {notice && (

@@ -59,6 +59,7 @@ CREATE TABLE `user` (
   password_hash CHAR(60)     NOT NULL,   -- bcrypt hash, never plain text
   role          ENUM('teacher', 'student', 'admin') NOT NULL DEFAULT 'student',
   status        ENUM('pending', 'active', 'deactivated') NOT NULL DEFAULT 'active',
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,  -- 1 after an admin reset
   last_login    DATETIME NULL,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),

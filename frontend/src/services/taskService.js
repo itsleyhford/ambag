@@ -5,22 +5,33 @@ import { apiRequest, apiUrl } from "./apiClient.js";
 
 const id = encodeURIComponent;
 
+// Changes marked with `queue` still work offline: they wait in the offline
+// queue and answer { queued: true } (see apiClient.js). The label is what the
+// user sees if a queued change can't be saved later.
+const about = (title) => (title ? ` "${title}"` : " a task");
+
 export const getBoard = (groupId) => apiRequest(`/groups/${id(groupId)}/board`);
 export const createTask = (groupId, task) => apiRequest(`/groups/${id(groupId)}/tasks`, { method: "POST", body: task });
 export const getTask = (taskId) => apiRequest(`/tasks/${id(taskId)}`);
 export const deleteTask = (taskId) => apiRequest(`/tasks/${id(taskId)}`, { method: "DELETE" });
-export const claimTask = (taskId) => apiRequest(`/tasks/${id(taskId)}/claim`, { method: "POST" });
+export const claimTask = (taskId, title) =>
+  apiRequest(`/tasks/${id(taskId)}/claim`, { method: "POST", queue: `Claim${about(title)}` });
 export const unclaimTask = (taskId) => apiRequest(`/tasks/${id(taskId)}/unclaim`, { method: "POST" });
 export const confirmShare = (taskId) => apiRequest(`/tasks/${id(taskId)}/confirm-share`, { method: "POST" });
-export const setTaskStatus = (taskId, status) =>
-  apiRequest(`/tasks/${id(taskId)}/status`, { method: "PATCH", body: { status } });
+export const setTaskStatus = (taskId, status, title) =>
+  apiRequest(`/tasks/${id(taskId)}/status`, { method: "PATCH", body: { status }, queue: `Move${about(title)}` });
 /** owners: [{ userId, sharePercent }] including yourself (the primary owner). */
 export const setShares = (taskId, owners) => apiRequest(`/tasks/${id(taskId)}/owners`, { method: "PUT", body: { owners } });
-export const addComment = (taskId, text) => apiRequest(`/tasks/${id(taskId)}/comments`, { method: "POST", body: { text } });
+export const addComment = (taskId, text, title) =>
+  apiRequest(`/tasks/${id(taskId)}/comments`, { method: "POST", body: { text }, queue: `Comment on${about(title)}` });
 
-/** A link or note receipt. */
-export const addTextReceipt = (taskId, receiptType, content) =>
-  apiRequest(`/tasks/${id(taskId)}/receipts`, { method: "POST", body: { receiptType, content } });
+/** A link or note receipt (works offline). Files need a connection. */
+export const addTextReceipt = (taskId, receiptType, content, title) =>
+  apiRequest(`/tasks/${id(taskId)}/receipts`, {
+    method: "POST",
+    body: { receiptType, content },
+    queue: `Receipt for${about(title)}`,
+  });
 
 /** A file receipt (sent as multipart form data). */
 export function addFileReceipt(taskId, file) {

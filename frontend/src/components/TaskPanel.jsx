@@ -17,7 +17,7 @@ import {
   setTaskStatus,
   unclaimTask,
 } from "../services/taskService.js";
-import { SIZE_LABEL, STATUS_LABEL, formatDay, formatTimestamp } from "../services/format.js";
+import { QUEUED_TEXT, SIZE_LABEL, STATUS_LABEL, formatDay, formatTimestamp } from "../services/format.js";
 import Avatar from "./Avatar.jsx";
 import { InfoIcon } from "./TextField.jsx";
 
@@ -140,7 +140,7 @@ function SharesEditor({ task, members, me, onSaved, run }) {
 
 /* ---------- Receipt form ---------- */
 
-function ReceiptForm({ taskId, run }) {
+function ReceiptForm({ taskId, taskTitle, run }) {
   const [type, setType] = useState("file");
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
@@ -159,7 +159,7 @@ function ReceiptForm({ taskId, run }) {
       return setError("Describe the work in at least 10 characters.");
     }
     run(
-      () => (type === "file" ? addFileReceipt(taskId, file) : addTextReceipt(taskId, type, text.trim())),
+      () => (type === "file" ? addFileReceipt(taskId, file) : addTextReceipt(taskId, type, text.trim(), taskTitle)),
       "Work receipt added.",
       () => {
         setText("");
@@ -245,8 +245,9 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
     setBusy(true);
     setNotice(null);
     try {
-      await action();
-      if (success) setNotice({ tone: "ok", text: success });
+      const result = await action();
+      if (result?.queued) setNotice({ tone: "ok", text: QUEUED_TEXT });
+      else if (success) setNotice({ tone: "ok", text: success });
       after?.();
       reload();
       onChanged();
@@ -302,12 +303,12 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
       {canEdit && !closed && (
         <div className="flex flex-wrap gap-2">
           {task.owners.length === 0 && (
-            <button type="button" disabled={busy} onClick={() => run(() => claimTask(task.id), "You claimed this task.")} className={PRIMARY}>
+            <button type="button" disabled={busy} onClick={() => run(() => claimTask(task.id, task.title), "You claimed this task.")} className={PRIMARY}>
               Claim this task
             </button>
           )}
           {isOwner && task.status === "todo" && (
-            <button type="button" disabled={busy} onClick={() => run(() => setTaskStatus(task.id, "in_progress"), "Moved to In progress.")} className={PRIMARY}>
+            <button type="button" disabled={busy} onClick={() => run(() => setTaskStatus(task.id, "in_progress", task.title), "Moved to In progress.")} className={PRIMARY}>
               Start working
             </button>
           )}
@@ -315,7 +316,7 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
             <button
               type="button"
               disabled={busy || receipts.length === 0}
-              onClick={() => run(() => setTaskStatus(task.id, "done"), "Nice work! The task is done.")}
+              onClick={() => run(() => setTaskStatus(task.id, "done", task.title), "Nice work! The task is done.")}
               className={PRIMARY}
               aria-describedby={receipts.length === 0 ? "done-hint" : undefined}
             >
@@ -323,7 +324,7 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
             </button>
           )}
           {isOwner && task.status === "in_progress" && (
-            <button type="button" disabled={busy} onClick={() => run(() => setTaskStatus(task.id, "todo"), "Moved back to To do.")} className={SECONDARY}>
+            <button type="button" disabled={busy} onClick={() => run(() => setTaskStatus(task.id, "todo", task.title), "Moved back to To do.")} className={SECONDARY}>
               Back to To do
             </button>
           )}
@@ -404,7 +405,7 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
         )}
         {canEdit && isOwner && !closed && (
           <div className="mt-4">
-            <ReceiptForm taskId={task.id} run={run} />
+            <ReceiptForm taskId={task.id} taskTitle={task.title} run={run} />
           </div>
         )}
       </Section>
@@ -433,7 +434,7 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (!comment.trim()) return;
-              run(() => addComment(task.id, comment.trim()), null, () => setComment(""));
+              run(() => addComment(task.id, comment.trim(), task.title), null, () => setComment(""));
             }}
           >
             <label htmlFor="new-comment" className="sr-only">

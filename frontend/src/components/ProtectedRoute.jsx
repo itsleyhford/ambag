@@ -14,5 +14,10 @@ export default function ProtectedRoute({ children }) {
     // Remember where they wanted to go, so login can send them back.
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
+  // After an admin password reset, the user must pick a new password first
+  // (the server also refuses every other request until they do).
+  if (user.mustChangePassword && location.pathname !== "/change-password") {
+    return <Navigate to="/change-password" replace />;
+  }
   return children;
 }

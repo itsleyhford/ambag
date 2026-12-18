@@ -4,7 +4,7 @@
 // The menu items depend on the user's role. Items for pages that are not
 // built yet are shown as "Soon" and are not links.
 import { useEffect, useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import Avatar from "./Avatar.jsx";
 import logo from "../assets/logo/logo-full.png";
@@ -67,7 +67,7 @@ const NAV = {
   ],
   admin: [
     { label: "Dashboard", icon: "dashboard", to: "/dashboard" },
-    { label: "Accounts", icon: "users" },
+    { label: "Accounts", icon: "users", to: "/accounts" },
   ],
 };
 
@@ -142,7 +142,12 @@ function SidebarContent({ onNavigate }) {
           <Avatar name={user.name} className="ring-2 ring-white/40" />
           <div className="min-w-0">
             <p className="truncate font-semibold">{user.name}</p>
-            <p className="text-sm text-white/75">{ROLE_LABEL[user.role]}</p>
+            <p className="text-sm text-white/75">
+              {ROLE_LABEL[user.role]} ·{" "}
+              <Link to="/change-password" className="underline-offset-2 hover:text-white hover:underline">
+                Change password
+              </Link>
+            </p>
           </div>
         </div>
         <button

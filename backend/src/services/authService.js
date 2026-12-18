@@ -36,6 +36,8 @@ export function toPublicUser(row) {
     email: row.email,
     role: row.role,
     status: row.status,
+    // true after an admin reset: the user must choose a new password first.
+    mustChangePassword: Boolean(row.must_change_password),
   };
 }
 
@@ -132,4 +134,30 @@ export async function userFromToken(token) {
   const user = await userModel.findUserById(pool, id);
   if (!user || user.status !== "active") return null;
   return toPublicUser(user);
+}
+
+/**
+ * Changes the logged-in user's password. The current password is checked
+ * first, so someone who finds an unlocked laptop can't take over the account.
+ * Also clears must_change_password after an admin reset.
+ */
+export async function changePassword(userId, { currentPassword, newPassword }) {
+  const hash = await userModel.findPasswordHashById(pool, userId);
+  if (!hash || !(await bcrypt.compare(currentPassword, hash))) {
+    throw new HttpError(400, "Please check the highlighted fields.", {
+      currentPassword: "This isn't your current password.",
+    });
+  }
+  if (currentPassword === newPassword) {
+    throw new HttpError(400, "Please check the highlighted fields.", {
+      newPassword: "Choose a password different from the current one.",
+    });
+  }
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+  await userModel.updatePassword(pool, userId, newHash, false);
+}
+
+/** Hashes a password (used by the admin's password reset). */
+export function hashPassword(password) {
+  return bcrypt.hash(password, BCRYPT_COST);
 }

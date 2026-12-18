@@ -137,3 +137,15 @@ export const FLAG_LABEL = {
   no_claims: "No claims",
   imbalance: "Workload imbalance",
 };
+
+/** Shown when a change was saved in the offline queue instead of sent. */
+export const QUEUED_TEXT = "Saved on this device. It will sync when you're back online.";
+
+/** How each admin_log action reads in a sentence: "<admin> approved <user>". */
+export const ADMIN_ACTION_TEXT = {
+  approve_teacher: "approved the teacher account of",
+  decline_teacher: "declined the teacher sign-up of",
+  deactivate: "deactivated",
+  reactivate: "reactivated",
+  reset_password: "reset the password of",
+};

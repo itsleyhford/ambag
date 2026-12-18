@@ -6,6 +6,7 @@
 //
 // `key` says WHICH data is wanted. When it changes (for example another class
 // is picked), the data is loaded again. reload() loads the same key again.
+// When the connection drops, apiClient answers GETs from the last saved copy.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useApi(load, key) {
@@ -36,5 +37,16 @@ export function useApi(load, key) {
   }, [requestKey]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  // Load fresh data when the connection comes back and after the offline
+  // queue has synced (see components/OfflineBanner.jsx).
+  useEffect(() => {
+    window.addEventListener("online", reload);
+    window.addEventListener("ambag:synced", reload);
+    return () => {
+      window.removeEventListener("online", reload);
+      window.removeEventListener("ambag:synced", reload);
+    };
+  }, [reload]);
   return { data: result.data, error: result.error, loading: result.key !== requestKey, reload };
 }

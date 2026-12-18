@@ -51,3 +51,8 @@ export function logOut(req, res) {
 export function me(req, res) {
   res.json({ user: req.user });
 }
+
+export async function changePassword(req, res) {
+  await authService.changePassword(req.user.id, req.body);
+  res.json({ user: { ...req.user, mustChangePassword: false } });
+}
