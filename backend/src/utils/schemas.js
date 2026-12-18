@@ -209,3 +209,73 @@ export const receiptSchema = z.discriminatedUnion("receiptType", [
   }),
   z.object({ receiptType: z.literal("file"), content: z.any().optional().transform(() => undefined) }),
 ], { error: "Choose file, link or note." });
+
+/** Every kind of entry the contribution log can hold (filter on the log page). */
+export const EVENT_TYPES = [
+  "task_created",
+  "task_claimed",
+  "task_unclaimed",
+  "task_started",
+  "task_reopened",
+  "task_done",
+  "task_deleted",
+  "receipt_added",
+  "shares_changed",
+  "share_confirmed",
+  "comment_added",
+];
+
+/** ?userId=&type=&milestoneId=&before= on the contribution log. Bad values are ignored. */
+export const activityQuery = z.object({
+  userId: optionalId(),
+  milestoneId: optionalId(),
+  before: optionalId(),
+  type: z.enum(EVENT_TYPES).optional().catch(undefined),
+});
+
+/** One 1–5 score on the peer rating form. */
+const score = z.coerce
+  .number({ error: "Pick a score from 1 to 5." })
+  .int({ error: "Pick a score from 1 to 5." })
+  .min(1, { error: "Pick a score from 1 to 5." })
+  .max(5, { error: "Pick a score from 1 to 5." });
+
+export const ratingsSchema = z.object({
+  ratings: z
+    .array(
+      z.object({
+        rateeId: z.coerce.number().int().positive(),
+        reliability: score,
+        effort: score,
+        quality: score,
+        collaboration: score,
+        comment: z
+          .string()
+          .trim()
+          .max(500, { error: "Keep comments under 500 characters." })
+          .optional()
+          .transform((v) => (v ? v : undefined)),
+      })
+    )
+    .min(1, { error: "Rate at least one person." })
+    .max(20),
+});
+
+/** The teacher's decision on a suggested factor. Editing needs a factor and a note. */
+export const reportDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("accepted"), note: z.string().trim().max(500).optional() }),
+  z.object({ decision: z.literal("ignored"), note: z.string().trim().max(500).optional() }),
+  z.object({
+    decision: z.literal("edited"),
+    finalFactor: z.coerce
+      .number({ error: "Enter a factor between 0.50 and 1.50." })
+      .min(0.5, { error: "Enter a factor between 0.50 and 1.50." })
+      .max(1.5, { error: "Enter a factor between 0.50 and 1.50." })
+      .transform((n) => Math.round(n * 100) / 100),
+    note: z
+      .string({ error: "Add a short note explaining the change." })
+      .trim()
+      .min(5, { error: "Add a short note explaining the change." })
+      .max(500, { error: "Keep the note under 500 characters." }),
+  }),
+]);

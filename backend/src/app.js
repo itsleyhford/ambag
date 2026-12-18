@@ -13,6 +13,9 @@ import adminRoutes from "./routes/adminRoutes.js";
 import classRoutes from "./routes/classRoutes.js";
 import groupRoutes from "./routes/groupRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
+import activityRoutes from "./routes/activityRoutes.js";
+import ratingRoutes from "./routes/ratingRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -40,6 +43,9 @@ export function createApp() {
   app.use("/api/classes", classRoutes);
   app.use("/api", groupRoutes);
   app.use("/api", taskRoutes);
+  app.use("/api", activityRoutes);
+  app.use("/api", ratingRoutes);
+  app.use("/api", reportRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

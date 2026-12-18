@@ -15,7 +15,7 @@
 import { config } from "../config/env.js";
 import { pool, withTransaction } from "../config/db.js";
 import { HttpError } from "../utils/httpError.js";
-import { todayInZone } from "../utils/dates.js";
+import { todayInZone, wallClockInZone } from "../utils/dates.js";
 import * as taskModel from "../models/taskModel.js";
 import * as receiptModel from "../models/receiptModel.js";
 import * as groupModel from "../models/groupModel.js";
@@ -150,7 +150,7 @@ export async function claimTask(user, taskId) {
     // FOR UPDATE: two members clicking "Claim" at once can't both win.
     const task = await getVisibleTask(conn, user, taskId, { lock: true });
     assertOpen(task);
-    if (Number(task.claim_closed) === 1) throw new HttpError(409, "The claim deadline for this milestone has passed.");
+    if (task.claim_deadline && task.claim_deadline < wallClockInZone(config.appTimezone)) throw new HttpError(409, "The claim deadline for this milestone has passed.");
     const owners = await taskModel.findOwnersOfTasks(conn, [taskId]);
     if (owners.length > 0) throw new HttpError(409, "Someone already claimed this task.");
     await assertClaimCap(conn, task, user.id, task.points, "You");

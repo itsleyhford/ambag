@@ -57,6 +57,11 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/classes/:classId` | Teacher: join code, students, projects with milestones, and groups |
 | `/board` | Student: task board of their group (To do, In progress, Done) |
 | `/groups/:groupId/board` | Task board of one group (the class teacher can view it) |
+| `/log` | Student: contribution log of their group (filters by member, kind and milestone) |
+| `/groups/:groupId/log` | Contribution log of one group (the class teacher can view it) |
+| `/ratings` | Student: rate teammates 1–5 on reliability, effort, quality and collaboration |
+| `/reports` | Teacher: milestones of their classes and the state of each fairness report |
+| `/milestones/:milestoneId/report` | Teacher: rating progress, Close milestone, then the fairness report with Accept / Edit / Ignore |
 
 ## API so far
 
@@ -92,7 +97,28 @@ cookie works without extra settings. `frontend/.env.example` explains
 | POST | `/api/tasks/:taskId/receipts` | Owner: add a file (multipart), link or note receipt |
 | POST | `/api/tasks/:taskId/comments` | Member: comment on a task |
 | GET | `/api/receipts/:receiptId/file` | Download a receipt file (group members and the class teacher only) |
+| GET | `/api/groups/:groupId/activity?userId=&type=&milestoneId=&before=` | Members and the class teacher: the contribution log, newest first, 40 per page (read-only) |
+| GET | `/api/groups/:groupId/ratings` | Student member: milestones, teammates and ONLY the ratings they gave |
+| PUT | `/api/groups/:groupId/milestones/:milestoneId/ratings` | Student member: save ratings for teammates (and optionally themself) until the milestone closes |
+| GET | `/api/reports` | Teacher: milestones of own classes with rating and decision counts |
+| GET | `/api/milestones/:milestoneId/report` | Teacher: rating progress and who rated whom; after closing, scores, factor, confidence and "explain this score" |
+| POST | `/api/milestones/:milestoneId/close` | Teacher: close a milestone, lock its ratings, run the reliability check and make the report |
+| PATCH | `/api/reports/:reportId` | Teacher: `accepted`, `edited` (factor 0.50–1.50 and a note required) or `ignored` |
 
 Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
 
 Work-receipt files: PDF, Word, Excel, PowerPoint, PNG or JPG up to `MAX_UPLOAD_MB` (10 MB). The server checks the file's first bytes, not just its name, and saves it under a random name in `UPLOAD_DIR` (`backend/uploads/`, ignored by Git).
+
+## How the fairness report works
+
+When the teacher closes a milestone, AMBAG makes one report row per member (see `backend/src/utils/fairness.js`):
+
+- **Effort** = the member's done points (points × their share %) ÷ the top member's done points × 100.
+- **Peer** = the weighted average of teammates' ratings (1–5) shown as 0–100. Self-ratings are kept but not scored. If nobody rated the member, 50 is used and confidence is Low.
+- **On time** = tasks finished by their deadline ÷ tasks owned × 100, compared in Manila time. Tasks whose deadline falls inside an approved excuse are left out.
+- **Score** = the project weights (default 50/30/20) applied to the three numbers.
+- **Suggested factor** = score ÷ group average, kept inside the project's range (default 0.80–1.10).
+- **Confidence** is Low with fewer than 3 log entries or 2 ratings, Medium when the logs and ratings disagree (Mismatch Radar) or a rating was down-weighted, and High otherwise.
+- **Rating reliability check:** a rater who gave every teammate the same scores, two members who gave each other all 5s that nobody else agrees with, and a rating 2+ points below the other raters get weight 0.5. The rating is kept, with the reason.
+
+AMBAG never sets a grade. The teacher accepts, edits (with a note) or ignores each factor.

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
 import { getStudentDashboard } from "../services/dashboardService.js";
-import { dueLabel, firstName, formatDay, formatPoints, formatTimestamp } from "../services/format.js";
+import { EVENT_TEXT, dueLabel, firstName, formatDay, formatPoints, formatTimestamp } from "../services/format.js";
 import Avatar from "../components/Avatar.jsx";
 import ProgressBar from "../components/ProgressBar.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
@@ -20,19 +20,6 @@ const STATUS_STYLE = {
   todo: "bg-surface border border-[#EADFCB] text-ink",
   in_progress: "bg-gold text-ink",
   done: "bg-mint text-forest",
-};
-
-// How each kind of log entry reads, e.g. "Ana marked a task done".
-const ACTIVITY_TEXT = {
-  task_created: "added",
-  task_claimed: "claimed",
-  task_unclaimed: "gave up",
-  task_started: "started",
-  task_done: "finished",
-  receipt_added: "attached a receipt to",
-  shares_changed: "shared",
-  share_confirmed: "confirmed a share of",
-  comment_added: "commented on",
 };
 
 export default function StudentDashboard() {
@@ -187,7 +174,7 @@ export default function StudentDashboard() {
                     <div className="min-w-0 text-sm">
                       <p>
                         <span className="font-semibold">{event.isYou ? "You" : firstName(event.userName)}</span>{" "}
-                        {ACTIVITY_TEXT[event.type] ?? "updated"}{" "}
+                        {EVENT_TEXT[event.type] ?? "updated"}{" "}
                         {event.taskTitle ? <span className="font-medium">“{event.taskTitle}”</span> : "a task"}
                       </p>
                       <p className="text-xs text-ink/70">

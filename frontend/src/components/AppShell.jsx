@@ -46,15 +46,15 @@ const NAV = {
     { label: "Dashboard", icon: "dashboard", to: "/dashboard" },
     { label: "Classes", icon: "users", to: "/classes" },
     { label: "Task board", icon: "board", to: "/board" },
-    { label: "Contribution log", icon: "log" },
-    { label: "Peer rating", icon: "star" },
+    { label: "Contribution log", icon: "log", to: "/log" },
+    { label: "Peer rating", icon: "star", to: "/ratings" },
     { label: "Excuse request", icon: "shield" },
   ],
   teacher: [
     { label: "Dashboard", icon: "dashboard", to: "/dashboard" },
     { label: "Case review", icon: "flag" },
     { label: "Excuses", icon: "shield" },
-    { label: "Fairness reports", icon: "report" },
+    { label: "Fairness reports", icon: "report", to: "/reports" },
     { label: "Classes", icon: "users", to: "/classes" },
   ],
   admin: [
@@ -163,37 +163,41 @@ export default function AppShell({ children }) {
   }, [menuOpen]);
 
   return (
-    <div className="paper min-h-dvh lg:pl-72">
-      {/* Laptop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-72 lg:block">
-        <SidebarContent />
+    <div className="paper min-h-dvh lg:flex">
+      {/* Laptop sidebar: the green column stretches with the page (so it never
+          stops halfway down), and its content stays in view while scrolling. */}
+      <aside className="hidden w-72 flex-none bg-forest lg:block">
+        <div className="sticky top-0 h-dvh overflow-y-auto">
+          <SidebarContent />
+        </div>
       </aside>
 
-      {/* Small screens: top bar + slide-in menu */}
-      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sloth/10 bg-cream/90 px-4 backdrop-blur lg:hidden">
-        <span className="font-display text-xl font-extrabold text-sloth">AMBAG</span>
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-expanded={menuOpen}
-          aria-controls="app-menu"
-          className="rounded-lg border border-sloth/15 bg-surface px-3 py-1.5 text-sm font-semibold text-ink"
-        >
-          Menu
-        </button>
-      </div>
-      {menuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" key={location.pathname}>
-          <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="absolute inset-0 bg-ink/40" />
-          <div id="app-menu" className="drawer-in absolute inset-y-0 left-0 w-72 max-w-[85vw]">
-            <SidebarContent onNavigate={() => setMenuOpen(false)} />
-          </div>
+      <div className="min-w-0 flex-1">
+        {/* Small screens: top bar + slide-in menu */}
+        <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sloth/10 bg-cream/90 px-4 backdrop-blur lg:hidden">
+          <span className="font-display text-xl font-extrabold text-sloth">AMBAG</span>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-expanded={menuOpen}
+            aria-controls="app-menu"
+            className="rounded-lg border border-sloth/15 bg-surface px-3 py-1.5 text-sm font-semibold text-ink"
+          >
+            Menu
+          </button>
         </div>
-      )}
-
-      <main id="main" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-        {children}
-      </main>
+        {menuOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden" key={location.pathname}>
+            <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="absolute inset-0 bg-ink/40" />
+            <div id="app-menu" className="drawer-in absolute inset-y-0 left-0 w-72 max-w-[85vw]">
+              <SidebarContent onNavigate={() => setMenuOpen(false)} />
+            </div>
+          </div>
+        )}
+        <main id="main" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

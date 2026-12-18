@@ -15,6 +15,10 @@ import NotFoundPage from "./pages/NotFoundPage.jsx";
 import ClassesPage from "./pages/ClassesPage.jsx";
 import ClassDetailPage from "./pages/ClassDetailPage.jsx";
 import TaskBoardPage from "./pages/TaskBoardPage.jsx";
+import ContributionLogPage from "./pages/ContributionLogPage.jsx";
+import PeerRatingPage from "./pages/PeerRatingPage.jsx";
+import ReportsPage from "./pages/ReportsPage.jsx";
+import FairnessReportPage from "./pages/FairnessReportPage.jsx";
 
 function RootLayout() {
   return (
@@ -81,6 +85,46 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <TaskBoardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/log",
+        element: (
+          <ProtectedRoute>
+            <ContributionLogPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/groups/:groupId/log",
+        element: (
+          <ProtectedRoute>
+            <ContributionLogPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/ratings",
+        element: (
+          <ProtectedRoute>
+            <PeerRatingPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/reports",
+        element: (
+          <ProtectedRoute>
+            <ReportsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/milestones/:milestoneId/report",
+        element: (
+          <ProtectedRoute>
+            <FairnessReportPage />
           </ProtectedRoute>
         ),
       },

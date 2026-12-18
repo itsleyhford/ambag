@@ -262,6 +262,10 @@ function GroupCard({ group, ungrouped, onChanged, setNotice }) {
           {group.members.length} {group.members.length === 1 ? "member" : "members"} ·{" "}
           <Link to={`/groups/${group.id}/board`} className="font-semibold text-leaf hover:text-forest">
             Board
+          </Link>{" "}
+          ·{" "}
+          <Link to={`/groups/${group.id}/log`} className="font-semibold text-leaf hover:text-forest">
+            Log
           </Link>
         </span>
       </div>
@@ -380,9 +384,14 @@ function ProjectSection({ project, onChanged }) {
 
       <ol className="mt-4 flex flex-wrap gap-2">
         {project.milestones.map((m) => (
-          <li key={m.id} className="rounded-full bg-mint px-3 py-1 text-sm font-medium text-forest">
-            {m.title} · due {formatDay(m.dueDate)}
-            {m.claimDeadline ? ` · claim by ${formatDay(m.claimDeadline)}` : ""}
+          <li key={m.id}>
+            <Link
+              to={`/milestones/${m.id}/report`}
+              className="block rounded-full bg-mint px-3 py-1 text-sm font-medium text-forest hover:bg-leaf hover:text-white"
+            >
+              {m.title} · {m.closedAt ? "closed · see report" : `due ${formatDay(m.dueDate)}`}
+              {!m.closedAt && m.claimDeadline ? ` · claim by ${formatDay(m.claimDeadline)}` : ""}
+            </Link>
           </li>
         ))}
       </ol>

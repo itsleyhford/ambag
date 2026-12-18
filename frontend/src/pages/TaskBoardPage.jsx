@@ -7,13 +7,13 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
-import { getStudentDashboard } from "../services/dashboardService.js";
 import { claimTask, createTask, getBoard } from "../services/taskService.js";
 import { SIZE_LABEL, STATUS_LABEL, formatDay } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
 import Avatar from "../components/Avatar.jsx";
 import TextField from "../components/TextField.jsx";
 import TaskPanel from "../components/TaskPanel.jsx";
+import StudentGroupPicker from "../components/StudentGroupPicker.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
 
 const COLUMNS = ["todo", "in_progress", "done"];
@@ -287,43 +287,6 @@ function Board({ groupId, header }) {
 }
 
 /** /board for students: pick one of their groups. */
-function StudentBoard() {
-  const { data, error, loading, reload } = useApi(() => getStudentDashboard(), "board-groups");
-  const [groupId, setGroupId] = useState(null);
-  if (loading && !data) return <LoadingState label="Loading the task board…" />;
-  if (error && !data) return <ErrorState message={error.message} onRetry={reload} />;
-  if (data.groups.length === 0) {
-    return (
-      <EmptyState title="No group yet" action={<Link to="/classes" className={PRIMARY}>Go to Classes</Link>}>
-        Your board appears once your teacher puts you in a group.
-      </EmptyState>
-    );
-  }
-  const selected = groupId ?? data.current?.group.id ?? data.groups[0].id;
-  const group = data.groups.find((g) => g.id === selected);
-  const header = (
-    <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-sloth/90">
-      {data.groups.length > 1 ? (
-        <label className="flex items-center gap-2">
-          <span>Group</span>
-          <select value={selected} onChange={(e) => setGroupId(Number(e.target.value))} className="h-9 rounded-lg border-[1.5px] border-[#EADFCB] bg-surface px-2 font-medium text-ink">
-            {data.groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name} · {g.projectTitle}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <span>
-          {group.projectTitle} · {group.name}
-        </span>
-      )}
-    </div>
-  );
-  return <Board key={selected} groupId={selected} header={header} />;
-}
-
 export default function TaskBoardPage() {
   const { groupId } = useParams();
   const { user } = useAuth();
@@ -331,7 +294,11 @@ export default function TaskBoardPage() {
   if (groupId) {
     content = <Board key={groupId} groupId={groupId} header={user.role === "teacher" ? <Link to="/classes" className="text-sm font-semibold text-leaf hover:text-forest">← Classes</Link> : null} />;
   } else if (user.role === "student") {
-    content = <StudentBoard />;
+    content = (
+      <StudentGroupPicker loadingLabel="Loading the task board…" emptyText="Your board appears once your teacher puts you in a group.">
+        {(selected, header) => <Board key={selected} groupId={selected} header={header} />}
+      </StudentGroupPicker>
+    );
   } else {
     content = <EmptyState title="Open a board from a class">Teachers open a group's board from the class page.</EmptyState>;
   }

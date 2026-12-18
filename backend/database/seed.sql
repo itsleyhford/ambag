@@ -98,6 +98,16 @@ INSERT INTO activity_event (group_id, user_id, event_type, ref_id, occurred_at, 
   (1, 4, 'receipt_added', 3, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
   (1, 4, 'task_done',     3, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY));
 
+-- Peer ratings for milestone 1 (Chapter 1-3) in group 1. Only the teacher
+-- sees these. Carla hasn't rated Ben yet; Ana also rated herself (stored, not scored).
+INSERT INTO peer_rating (milestone_id, rater_id, ratee_id, reliability, effort, quality, collaboration, `comment`, is_self) VALUES
+  (1, 3, 4, 4, 4, 4, 4, 'Finished the survey early.', 0),
+  (1, 3, 5, 3, 3, 4, 3, NULL, 0),
+  (1, 3, 3, 5, 5, 5, 5, NULL, 1),
+  (1, 4, 3, 5, 5, 5, 4, 'Kept the group on track.', 0),
+  (1, 4, 5, 3, 3, 3, 3, NULL, 0),
+  (1, 5, 3, 5, 4, 5, 5, NULL, 0);
+
 -- A pending excuse (teacher dashboard "Needs your attention" demo).
 INSERT INTO excuse (excuse_id, group_id, user_id, reason, start_date, end_date, status) VALUES
   (1, 1, 3, 'illness', DATE_SUB(CURDATE(), INTERVAL 3 DAY), CURDATE(), 'pending');

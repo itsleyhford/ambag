@@ -56,3 +56,59 @@ export function formatPoints(value) {
 /** Labels for task values from the API. */
 export const STATUS_LABEL = { todo: "To do", in_progress: "In progress", done: "Done" };
 export const SIZE_LABEL = { small: "Small", medium: "Medium", large: "Large" };
+
+/** What each contribution-log entry says: "<name> <text> <task>". */
+export const EVENT_TEXT = {
+  task_created: "added",
+  task_claimed: "claimed",
+  task_unclaimed: "gave up",
+  task_started: "started",
+  task_reopened: "moved back to To do",
+  task_done: "finished",
+  task_deleted: "deleted",
+  receipt_added: "attached a receipt to",
+  shares_changed: "shared",
+  share_confirmed: "confirmed a share of",
+  comment_added: "commented on",
+};
+
+/** Labels for the log's "Kind of entry" filter. */
+export const EVENT_FILTERS = [
+  ["task_done", "Finished tasks"],
+  ["receipt_added", "Work receipts"],
+  ["task_claimed", "Claims"],
+  ["task_started", "Started tasks"],
+  ["comment_added", "Comments"],
+  ["shares_changed", "Share changes"],
+  ["share_confirmed", "Share confirmations"],
+  ["task_created", "New tasks"],
+  ["task_unclaimed", "Given up"],
+  ["task_deleted", "Deleted tasks"],
+];
+
+/** "Ana Santos" -> "Ana" for the log; "You" for the viewer. */
+export function whoLabel(name, isYou) {
+  return isYou ? "You" : firstName(name);
+}
+
+/** Server UTC timestamp -> Date. */
+function toDate(value) {
+  return new Date(`${value.replace(" ", "T")}Z`);
+}
+
+/** Groups log entries by the viewer's local day: "Today", "Yesterday", "Mon, Dec 14". */
+export function dayHeading(value) {
+  const date = toDate(value);
+  const today = new Date();
+  const sameDay = (a, b) => a.toDateString() === b.toDateString();
+  if (sameDay(date, today)) return "Today";
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (sameDay(date, yesterday)) return "Yesterday";
+  return new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric" }).format(date);
+}
+
+/** Server UTC timestamp -> "3:05 PM" in the viewer's time zone. */
+export function formatTime(value) {
+  return new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit" }).format(toDate(value));
+}

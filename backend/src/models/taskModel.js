@@ -9,8 +9,7 @@ export async function findTaskWithContext(db, taskId, { lock = false } = {}) {
             g.project_id, p.class_id, c.teacher_id,
             p.claim_cap_pct,
             (SELECT COUNT(*) FROM group_member gm WHERE gm.group_id = t.group_id) AS member_count,
-            m.claim_deadline, m.closed_at AS milestone_closed_at,
-            (m.claim_deadline IS NOT NULL AND m.claim_deadline < NOW()) AS claim_closed
+            m.claim_deadline, m.closed_at AS milestone_closed_at
        FROM task t
        JOIN project_group g ON g.group_id = t.group_id
        JOIN project p       ON p.project_id = g.project_id

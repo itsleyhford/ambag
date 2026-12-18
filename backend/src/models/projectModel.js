@@ -45,3 +45,12 @@ export async function findMilestonesOfProjects(db, projectIds) {
   );
   return rows;
 }
+
+/** Locks one milestone of a project (FOR UPDATE) and returns it, or null. */
+export async function lockMilestoneOfProject(db, milestoneId, projectId) {
+  const [rows] = await db.query(
+    "SELECT milestone_id AS id, closed_at FROM milestone WHERE milestone_id = ? AND project_id = ? FOR UPDATE",
+    [milestoneId, projectId]
+  );
+  return rows[0] ?? null;
+}

@@ -1,0 +1,226 @@
+// backend/src/services/reportService.js
+// Closing a milestone and the fairness report (features 4.1–4.4, 7.1–7.2).
+// Teacher only, and only for their own classes. Business rules:
+// - A report is generated only when the teacher closes a milestone.
+// - Closing locks the milestone's peer ratings.
+// - The suggested factor never changes a grade by itself: the teacher
+//   accepts it, edits it (a note is required) or ignores it.
+import { config } from "../config/env.js";
+import { pool, withTransaction } from "../config/db.js";
+import { HttpError } from "../utils/httpError.js";
+import { wallClockInZone } from "../utils/dates.js";
+import { buildGroupReport, checkRatingReliability } from "../utils/fairness.js";
+import * as reportModel from "../models/reportModel.js";
+import * as ratingModel from "../models/ratingModel.js";
+
+function requireTeacher(user) {
+  if (user.role !== "teacher") throw new HttpError(403, "Only teachers can do this.");
+}
+
+async function getOwnedMilestone(db, user, milestoneId, options) {
+  requireTeacher(user);
+  const milestone = await reportModel.findMilestoneWithOwner(db, milestoneId, options);
+  if (!milestone || milestone.teacher_id !== user.id) throw new HttpError(404, "Not found.");
+  return milestone;
+}
+
+/** Groups of the project as [{ id, name, members: [{ id, name }] }]. */
+async function loadGroups(db, projectId) {
+  const rows = await reportModel.findGroupsWithMembers(db, projectId);
+  const groups = new Map();
+  for (const r of rows) {
+    if (!groups.has(r.groupId)) groups.set(r.groupId, { id: r.groupId, name: r.groupName, members: [] });
+    groups.get(r.groupId).members.push({ id: r.id, name: r.name });
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The numbers behind each member's scores for one group and milestone:
+ * done points (points × share), tasks owned, tasks on time, log entries.
+ * "On time" = finished no later than the task's deadline (or the milestone's
+ * due date), compared in Manila time. Tasks whose deadline falls inside an
+ * approved excuse are left out of timeliness.
+ */
+async function loadStats(db, milestoneId, groupId) {
+  const [owned, events, excuses] = await Promise.all([
+    reportModel.findOwnedTasks(db, milestoneId, groupId),
+    reportModel.countEvents(db, milestoneId, groupId),
+    reportModel.findApprovedExcuses(db, groupId),
+  ]);
+  const stats = new Map();
+  const statOf = (id) => {
+    if (!stats.has(id)) stats.set(id, { points: 0, tasksOwned: 0, onTime: 0, events: 0 });
+    return stats.get(id);
+  };
+  for (const t of owned) {
+    const s = statOf(t.userId);
+    const done = t.status === "done";
+    if (done) s.points += (t.points * t.share) / 100;
+    const deadlineDay = t.deadline.slice(0, 10);
+    const excused = excuses.some((x) => x.userId === t.userId && x.startDate <= deadlineDay && deadlineDay <= x.endDate);
+    if (excused) continue;
+    s.tasksOwned += 1;
+    if (done && t.completedAt && wallClockInZone(config.appTimezone, t.completedAt) <= t.deadline) s.onTime += 1;
+  }
+  for (const e of events) statOf(e.userId).events = Number(e.events);
+  return stats;
+}
+
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
+/* ---------- Teacher: list ---------- */
+
+export async function listMilestones(user) {
+  requireTeacher(user);
+  const rows = await reportModel.findMilestonesOfTeacher(pool, user.id);
+  return {
+    milestones: rows.map((m) => ({
+      ...m,
+      closed: Boolean(m.closedAt),
+      reports: Number(m.reports),
+      pending: Number(m.pending),
+      ratings: Number(m.ratings),
+    })),
+  };
+}
+
+/* ---------- Teacher: close ---------- */
+
+export async function closeMilestone(user, milestoneId) {
+  return withTransaction(async (conn) => {
+    const milestone = await getOwnedMilestone(conn, user, milestoneId, { lock: true });
+    if (milestone.closed_at) throw new HttpError(409, "This milestone is already closed.");
+
+    await reportModel.closeMilestone(conn, milestoneId);
+    await ratingModel.lockRatings(conn, milestoneId);
+
+    for (const group of await loadGroups(conn, milestone.project_id)) {
+      const ratings = await ratingModel.findRatingsOfGroup(conn, milestoneId, group.id);
+      // Reliability check: store the weight and reason on each rating (never delete).
+      const checks = checkRatingReliability(ratings);
+      for (const r of ratings) {
+        const check = checks.get(r.id);
+        if (!check) continue;
+        await ratingModel.setWeight(conn, r.id, check.weight, check.reason);
+        r.weight = check.weight;
+      }
+      const stats = await loadStats(conn, milestoneId, group.id);
+      const { rows, mismatches } = buildGroupReport({ members: group.members, stats, ratings, project: milestone });
+      for (const row of rows) await reportModel.insertReport(conn, milestoneId, row);
+      for (const m of mismatches) await reportModel.insertMismatch(conn, milestoneId, m);
+    }
+    return { closed: true };
+  });
+}
+
+/* ---------- Teacher: view ---------- */
+
+export async function getReport(user, milestoneId) {
+  const milestone = await getOwnedMilestone(pool, user, milestoneId);
+  const closed = Boolean(milestone.closed_at);
+  const groups = await loadGroups(pool, milestone.project_id);
+  const [saved, mismatches] = closed
+    ? await Promise.all([reportModel.findReportsOfMilestone(pool, milestoneId), reportModel.findMismatchesOfMilestone(pool, milestoneId)])
+    : [[], []];
+  const savedBy = new Map(saved.map((r) => [r.userId, r]));
+
+  const outGroups = [];
+  for (const group of groups) {
+    const ratings = await ratingModel.findRatingsOfGroup(pool, milestoneId, group.id);
+    const names = new Map(group.members.map((m) => [m.id, m.name]));
+    const teammates = group.members.length - 1;
+
+    // "Explain this score": the inputs are recomputed from the stored data.
+    // After closing, tasks and ratings of the milestone can no longer change.
+    let explained = new Map();
+    if (closed) {
+      const stats = await loadStats(pool, milestoneId, group.id);
+      explained = new Map(buildGroupReport({ members: group.members, stats, ratings, project: milestone }).rows.map((r) => [r.userId, r]));
+    }
+
+    outGroups.push({
+      id: group.id,
+      name: group.name,
+      members: group.members.map((m) => {
+        const report = savedBy.get(m.id);
+        return {
+          id: m.id,
+          name: m.name,
+          // Rating progress: how many teammates this member has rated.
+          rated: ratings.filter((r) => r.raterId === m.id && !r.isSelf).length,
+          toRate: teammates,
+          report: report
+            ? {
+                id: report.id,
+                effortScore: num(report.effortScore),
+                peerScore: num(report.peerScore),
+                timelinessScore: num(report.timelinessScore),
+                factor: num(report.factor),
+                finalFactor: num(report.finalFactor),
+                confidence: report.confidence,
+                decision: report.decision,
+                note: report.note,
+                finalizedAt: report.finalizedAt,
+                score: explained.get(m.id)?.score ?? null,
+                inputs: explained.get(m.id)?.inputs ?? null,
+                mismatch: mismatches.find((x) => x.userId === m.id) ?? null,
+              }
+            : null,
+        };
+      }),
+      // The teacher sees who rated whom, with the reliability weight.
+      ratings: ratings.map((r) => ({
+        id: r.id,
+        raterName: names.get(r.raterId),
+        rateeName: names.get(r.rateeId),
+        raterId: r.raterId,
+        rateeId: r.rateeId,
+        isSelf: r.isSelf,
+        reliability: r.reliability,
+        effort: r.effort,
+        quality: r.quality,
+        collaboration: r.collaboration,
+        comment: r.comment,
+        weight: r.weight,
+        weightReason: r.weightReason,
+      })),
+    });
+  }
+
+  return {
+    milestone: {
+      id: milestone.id,
+      title: milestone.title,
+      dueDate: milestone.due_date,
+      closed,
+      closedAt: milestone.closed_at,
+      projectTitle: milestone.project_title,
+      className: milestone.class_name,
+      classId: milestone.class_id,
+    },
+    formula: {
+      effort: milestone.w_effort,
+      peer: milestone.w_peer,
+      timely: milestone.w_timely,
+      minFactor: Number(milestone.min_factor),
+      maxFactor: Number(milestone.max_factor),
+    },
+    groups: outGroups,
+  };
+}
+
+/* ---------- Teacher: decide ---------- */
+
+export async function decide(user, reportId, { decision, finalFactor, note }) {
+  requireTeacher(user);
+  return withTransaction(async (conn) => {
+    const report = await reportModel.findReportWithOwner(conn, reportId, { lock: true });
+    if (!report || report.teacher_id !== user.id) throw new HttpError(404, "Not found.");
+    let final = null;
+    if (decision === "accepted") final = Number(report.factor);
+    if (decision === "edited") final = finalFactor;
+    await reportModel.saveDecision(conn, reportId, { decision, finalFactor: final, note: note || null });
+    return { id: reportId, decision, finalFactor: final, note: note || null };
+  });
+}
