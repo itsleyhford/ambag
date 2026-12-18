@@ -2,6 +2,7 @@
 // Loads environment variables from backend/.env once and exposes them as one
 // `config` object. The app refuses to start if a required secret is missing,
 // so a bad deployment fails loudly instead of running with unsafe defaults.
+import path from "node:path";
 import dotenv from "dotenv";
 
 // Values already set in the real environment (for example on Render, or by
@@ -32,6 +33,11 @@ export const config = {
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
   jwtSecret: process.env.JWT_SECRET,
   appTimezone: process.env.APP_TIMEZONE || "Asia/Manila",
+  // Folder for uploaded work-receipt files. Never inside a public folder:
+  // files are only served through the API after a permission check.
+  uploadDir: path.resolve(process.env.UPLOAD_DIR || "uploads"),
+  // Largest receipt file, in megabytes.
+  maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
   db: {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT) || 3306,

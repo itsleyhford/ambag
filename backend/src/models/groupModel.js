@@ -79,3 +79,8 @@ export async function countOwnedTasks(db, groupId, userId) {
   );
   return Number(rows[0].n);
 }
+
+export async function isMember(db, groupId, userId) {
+  const [rows] = await db.query("SELECT 1 FROM group_member WHERE group_id = ? AND user_id = ? LIMIT 1", [groupId, userId]);
+  return rows.length > 0;
+}

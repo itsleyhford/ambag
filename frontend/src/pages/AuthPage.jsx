@@ -31,7 +31,7 @@ export default function AuthPage() {
 
   if (status === "loading") return <LoadingScreen />;
   // Logged in (just now, or already before)? Leave the forms.
-  if (user) return <Navigate to={redirect?.to ?? "/home"} state={redirect?.state} replace />;
+  if (user) return <Navigate to={redirect?.to ?? "/dashboard"} state={redirect?.state} replace />;
 
   return (
     <div className="paper flex min-h-dvh flex-col">
@@ -254,7 +254,7 @@ function LoginForm({ active, onSuccess }) {
     setBusy(true);
     try {
       const data = await logIn({ email, password });
-      onSuccess({ to: location.state?.from ?? "/home" });
+      onSuccess({ to: location.state?.from ?? "/dashboard" });
       startSession(data.user);
     } catch (error) {
       setErrors(error.fields ?? {});
@@ -338,8 +338,8 @@ function RegisterForm({ active, onSuccess }) {
     if (form.password.length < 8 || !/\d/.test(form.password) || !/\p{L}/u.test(form.password)) {
       found.password = "Use at least 8 characters with a number.";
     }
-    if (isStudent && form.classCode && !/^[A-Za-z0-9-]{1,12}$/.test(form.classCode.trim())) {
-      found.classCode = "Class codes use only letters, numbers and dashes.";
+    if (isStudent && form.classCode && !/^[A-Za-z0-9]{8}$/.test(form.classCode.trim())) {
+      found.classCode = "Class codes are 8 letters or numbers.";
     }
     if (!form.agreed) found.agreed = "Please tick this box to continue.";
     return found;
@@ -363,7 +363,7 @@ function RegisterForm({ active, onSuccess }) {
         agreed: form.agreed,
       });
       if (data.user.status === "active") {
-        onSuccess({ to: "/home", state: { joinedClass: data.className } });
+        onSuccess({ to: "/dashboard", state: { joinedClass: data.className } });
         startSession(data.user);
       } else {
         // Teacher: account waits for an admin, so go to Log in with a note.
@@ -457,7 +457,8 @@ function RegisterForm({ active, onSuccess }) {
             name="classCode"
             autoComplete="off"
             autoCapitalize="characters"
-            placeholder="e.g. AMBAG3A"
+            placeholder="e.g. AMBAG03A"
+            maxLength={8}
             help="Ask your teacher for the code. You can also add it later."
             inputClassName="font-semibold tracking-[0.2em] uppercase"
             value={form.classCode}

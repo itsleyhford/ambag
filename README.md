@@ -23,14 +23,15 @@ Open `backend/.env` and fill in your MySQL password and a long random
 `JWT_SECRET`. Then create the tables and demo data:
 
 ```bash
-npm run db:setup            # drops and recreates every table (development only)
+npm run db:setup            # drops and recreates all 29 tables (development only)
 npm run dev                 # API on http://localhost:5000
 npm test                    # uses a separate ambag_test database
 ```
 
 Demo accounts (password `Ambag123!`): `admin@ambag.test`, `teacher@ambag.test`,
-`ana@ambag.test`, `ben@ambag.test`, `carla@ambag.test`, `dan@ambag.test`.
-Demo class code: `AMBAG3A`.
+`ana@ambag.test`, `ben@ambag.test`, `carla@ambag.test`, `dan@ambag.test`, and
+`garcia@ambag.test` (a teacher waiting for admin approval).
+Demo class code: `AMBAG03A` (class codes are 8 letters or numbers).
 
 ## 2. Frontend setup
 
@@ -51,7 +52,11 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/` | Landing page with the tappable sloth |
 | `/login` | Log in |
 | `/register` | Create account (student or teacher) |
-| `/home` | Signed-in home (needs login) |
+| `/dashboard` | Dashboard for the logged-in role (student, teacher or admin) |
+| `/classes` | Teacher: classes and "New class". Student: join a class with a code |
+| `/classes/:classId` | Teacher: join code, students, projects with milestones, and groups |
+| `/board` | Student: task board of their group (To do, In progress, Done) |
+| `/groups/:groupId/board` | Task board of one group (the class teacher can view it) |
 
 ## API so far
 
@@ -62,5 +67,32 @@ cookie works without extra settings. `frontend/.env.example` explains
 | POST | `/api/auth/login` | Log in, sets the httpOnly `ambag_token` cookie |
 | POST | `/api/auth/logout` | Clears the cookie |
 | GET | `/api/auth/me` | The logged-in user |
+| GET | `/api/dashboard/student?groupId=` | Student: milestone, Fair-Share Meter, my tasks, group activity (own groups only) |
+| GET | `/api/dashboard/teacher?classId=` | Teacher: class stats, groups, flags, pending excuses (own classes only) |
+| GET | `/api/dashboard/admin` | Admin: account counts and teachers waiting for approval |
+| PATCH | `/api/admin/users/:userId/status` | Admin: approve or reactivate (`active`), or decline or deactivate (`deactivated`) an account. Each change is written to the append-only `admin_log`. |
+| GET | `/api/classes` | Teacher: own classes. Student: joined classes |
+| POST | `/api/classes` | Teacher: create a class (random 8-character code) |
+| POST | `/api/classes/join` | Student: join with a class code (rate-limited) |
+| GET | `/api/classes/:classId` | Teacher: class detail (own classes only) |
+| POST | `/api/classes/:classId/code` | Teacher: make a new join code (the old one stops working) |
+| POST | `/api/classes/:classId/projects` | Teacher: create a project with its milestones |
+| POST | `/api/projects/:projectId/groups` | Teacher: add a group to a project |
+| POST | `/api/groups/:groupId/members` | Teacher: add an enrolled student (one group per project) |
+| DELETE | `/api/groups/:groupId/members/:userId` | Teacher: remove a student who owns no tasks in the group |
+| GET | `/api/groups/:groupId/board` | Group members and the class teacher: tasks, owners, milestones |
+| POST | `/api/groups/:groupId/tasks` | Member: add a task (size small/medium/large = 1/3/5 points) |
+| GET | `/api/tasks/:taskId` | Task detail with owners, receipts and comments |
+| DELETE | `/api/tasks/:taskId` | Owner/creator: delete a task with no receipts |
+| POST | `/api/tasks/:taskId/claim` | Member: claim an unclaimed task (claim cap and claim deadline apply) |
+| POST | `/api/tasks/:taskId/unclaim` | Primary owner: give a task up (no receipts, no co-owners) |
+| PUT | `/api/tasks/:taskId/owners` | Primary owner: set co-owner shares (must total 100%) |
+| POST | `/api/tasks/:taskId/confirm-share` | Co-owner: confirm their share |
+| PATCH | `/api/tasks/:taskId/status` | Owner: move a task; Done needs a work receipt |
+| POST | `/api/tasks/:taskId/receipts` | Owner: add a file (multipart), link or note receipt |
+| POST | `/api/tasks/:taskId/comments` | Member: comment on a task |
+| GET | `/api/receipts/:receiptId/file` | Download a receipt file (group members and the class teacher only) |
 
-Register and login are limited to 10 tries per 15 minutes per IP address.
+Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
+
+Work-receipt files: PDF, Word, Excel, PowerPoint, PNG or JPG up to `MAX_UPLOAD_MB` (10 MB). The server checks the file's first bytes, not just its name, and saves it under a random name in `UPLOAD_DIR` (`backend/uploads/`, ignored by Git).

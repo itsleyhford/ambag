@@ -16,14 +16,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, { method = "GET", body } = {}) {
+/** Full URL of an API path, e.g. for a download link. */
+export function apiUrl(path) {
+  return `${API_URL}/api${path}`;
+}
+
+/**
+ * `body` is sent as JSON. `formData` (a FormData with a file) is sent as
+ * multipart; the browser sets its Content-Type header itself.
+ */
+export async function apiRequest(path, { method = "GET", body, formData } = {}) {
   let response;
   try {
     response = await fetch(`${API_URL}/api${path}`, {
       method,
       credentials: "include",
       headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      body: formData ?? (body ? JSON.stringify(body) : undefined),
     });
   } catch {
     // fetch only throws when the network fails (offline, server down).

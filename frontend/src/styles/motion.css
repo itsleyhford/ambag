@@ -336,3 +336,48 @@
 ::view-transition-new(root) {
   animation-duration: 0.35s;
 }
+
+/* ---------- Dashboards ---------- */
+/* Bars grow from the left when they first appear. */
+.grow-x {
+  transform-origin: left;
+  animation: grow-x 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--delay, 0.15s);
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Mobile menu drawer slides in from the left. */
+.drawer-in {
+  animation: drawer-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Task detail panel slides in from the right. */
+.panel-in {
+  animation: panel-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+dialog.task-panel::backdrop {
+  background: rgb(43 43 43 / 0.4);
+}

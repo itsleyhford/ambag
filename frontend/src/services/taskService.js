@@ -1,0 +1,34 @@
+// frontend/src/services/taskService.js
+// API calls for the task board. Every rule (who may claim, shares total 100%,
+// receipt before Done...) is checked again by the server.
+import { apiRequest, apiUrl } from "./apiClient.js";
+
+const id = encodeURIComponent;
+
+export const getBoard = (groupId) => apiRequest(`/groups/${id(groupId)}/board`);
+export const createTask = (groupId, task) => apiRequest(`/groups/${id(groupId)}/tasks`, { method: "POST", body: task });
+export const getTask = (taskId) => apiRequest(`/tasks/${id(taskId)}`);
+export const deleteTask = (taskId) => apiRequest(`/tasks/${id(taskId)}`, { method: "DELETE" });
+export const claimTask = (taskId) => apiRequest(`/tasks/${id(taskId)}/claim`, { method: "POST" });
+export const unclaimTask = (taskId) => apiRequest(`/tasks/${id(taskId)}/unclaim`, { method: "POST" });
+export const confirmShare = (taskId) => apiRequest(`/tasks/${id(taskId)}/confirm-share`, { method: "POST" });
+export const setTaskStatus = (taskId, status) =>
+  apiRequest(`/tasks/${id(taskId)}/status`, { method: "PATCH", body: { status } });
+/** owners: [{ userId, sharePercent }] including yourself (the primary owner). */
+export const setShares = (taskId, owners) => apiRequest(`/tasks/${id(taskId)}/owners`, { method: "PUT", body: { owners } });
+export const addComment = (taskId, text) => apiRequest(`/tasks/${id(taskId)}/comments`, { method: "POST", body: { text } });
+
+/** A link or note receipt. */
+export const addTextReceipt = (taskId, receiptType, content) =>
+  apiRequest(`/tasks/${id(taskId)}/receipts`, { method: "POST", body: { receiptType, content } });
+
+/** A file receipt (sent as multipart form data). */
+export function addFileReceipt(taskId, file) {
+  const formData = new FormData();
+  formData.append("receiptType", "file");
+  formData.append("file", file);
+  return apiRequest(`/tasks/${id(taskId)}/receipts`, { method: "POST", formData });
+}
+
+/** Download link; the login cookie goes with it, and the server checks access. */
+export const receiptFileUrl = (receiptId) => apiUrl(`/receipts/${id(receiptId)}/file`);

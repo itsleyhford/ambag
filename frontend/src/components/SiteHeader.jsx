@@ -22,7 +22,7 @@ export default function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           {user ? (
-            <Link to="/home" className="press rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-leaf">
+            <Link to="/dashboard" className="press rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-leaf">
               Open AMBAG
             </Link>
           ) : (

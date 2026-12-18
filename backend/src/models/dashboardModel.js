@@ -131,7 +131,8 @@ export async function findRecentActivity(db, groupId, limit) {
        FROM activity_event e
        JOIN \`user\` u ON u.user_id = e.user_id
        LEFT JOIN task t ON t.task_id = e.ref_id
-                       AND e.event_type IN ('task_created', 'task_claimed', 'task_done', 'receipt_added')
+                       AND e.event_type IN ('task_created', 'task_claimed', 'task_unclaimed', 'task_started', 'task_done',
+                                            'receipt_added', 'shares_changed', 'share_confirmed', 'comment_added')
       WHERE e.group_id = ?
       ORDER BY e.occurred_at DESC, e.event_id DESC
       LIMIT ?`,

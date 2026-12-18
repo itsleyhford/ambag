@@ -3,7 +3,7 @@
 //
 // /login and /register are children of ONE AuthPage route, so moving between
 // them keeps the page on screen and only animates the change.
-import { createBrowserRouter, Outlet } from "react-router";
+import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { AuthProvider } from "./context/AuthProvider.jsx";
 import OfflineBanner from "./components/OfflineBanner.jsx";
@@ -12,6 +12,9 @@ import LandingPage from "./pages/LandingPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import ClassesPage from "./pages/ClassesPage.jsx";
+import ClassDetailPage from "./pages/ClassDetailPage.jsx";
+import TaskBoardPage from "./pages/TaskBoardPage.jsx";
 
 function RootLayout() {
   return (
@@ -40,11 +43,44 @@ const router = createBrowserRouter([
           { path: "/register", element: null },
         ],
       },
+      { path: "/home", element: <Navigate to="/dashboard" replace /> },
       {
-        path: "/home",
+        path: "/dashboard",
         element: (
           <ProtectedRoute>
             <HomePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/classes",
+        element: (
+          <ProtectedRoute>
+            <ClassesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/classes/:classId",
+        element: (
+          <ProtectedRoute>
+            <ClassDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/board",
+        element: (
+          <ProtectedRoute>
+            <TaskBoardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/groups/:groupId/board",
+        element: (
+          <ProtectedRoute>
+            <TaskBoardPage />
           </ProtectedRoute>
         ),
       },

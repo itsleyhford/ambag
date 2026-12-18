@@ -2,3 +2,6 @@ node_modules/
 .env
 dist/
 build/
+# Uploaded work-receipt files (student work, never commit)
+backend/uploads/
+backend/tests/tmp-uploads/

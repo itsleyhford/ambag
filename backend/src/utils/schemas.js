@@ -144,3 +144,68 @@ export const createGroupSchema = z.object({
 export const addMemberSchema = z.object({
   userId: z.coerce.number({ error: "Choose a student." }).int().positive({ error: "Choose a student." }),
 });
+
+/* ---------- Task board ---------- */
+
+export const createTaskSchema = z.object({
+  milestoneId: z.coerce.number({ error: "Choose a milestone." }).int().positive({ error: "Choose a milestone." }),
+  title: z
+    .string({ error: "Enter a task title." })
+    .trim()
+    .min(3, { error: "Enter a task title (3 characters or more)." })
+    .max(150, { error: "Use 150 characters or fewer." }),
+  size: z.enum(["small", "medium", "large"], { error: "Choose a size." }),
+  deadline: z
+    .union([dateOnly("Pick a valid date."), z.literal(""), z.null()])
+    .optional()
+    .transform((value) => value || undefined),
+});
+
+export const taskStatusSchema = z.object({
+  status: z.enum(["todo", "in_progress", "done"], { error: "Choose a status." }),
+});
+
+export const taskSharesSchema = z.object({
+  owners: z
+    .array(
+      z.object({
+        userId: z.coerce.number().int().positive(),
+        sharePercent: z.coerce
+          .number({ error: "Enter a share." })
+          .int({ error: "Use whole numbers." })
+          .min(1, { error: "Each share is at least 1%." })
+          .max(100, { error: "A share is at most 100%." }),
+      })
+    )
+    .min(1, { error: "Add at least one owner." })
+    .max(6, { error: "A task can have up to 6 owners." }),
+});
+
+export const commentSchema = z.object({
+  text: z
+    .string({ error: "Write a comment." })
+    .trim()
+    .min(1, { error: "Write a comment." })
+    .max(1000, { error: "Use 1,000 characters or fewer." }),
+});
+
+/** Link and note receipts come as JSON; file receipts as multipart form data. */
+export const receiptSchema = z.discriminatedUnion("receiptType", [
+  z.object({
+    receiptType: z.literal("link"),
+    content: z
+      .string({ error: "Paste a link." })
+      .trim()
+      .max(2000, { error: "This link is too long." })
+      .pipe(z.url({ protocol: /^https?$/, error: "Paste a full link that starts with https://" })),
+  }),
+  z.object({
+    receiptType: z.literal("note"),
+    content: z
+      .string({ error: "Write a short note." })
+      .trim()
+      .min(10, { error: "Describe the work in at least 10 characters." })
+      .max(2000, { error: "Use 2,000 characters or fewer." }),
+  }),
+  z.object({ receiptType: z.literal("file"), content: z.any().optional().transform(() => undefined) }),
+], { error: "Choose file, link or note." });
