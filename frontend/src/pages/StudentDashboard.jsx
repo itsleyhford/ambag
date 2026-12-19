@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
 import { getStudentDashboard } from "../services/dashboardService.js";
-import { EVENT_TEXT, dueLabel, firstName, formatDay, formatPoints, formatTimestamp } from "../services/format.js";
+import { EVENT_TEXT, EVENT_WITHOUT_TASK, dueLabel, firstName, formatDay, formatPoints, formatTimestamp } from "../services/format.js";
 import Avatar from "../components/Avatar.jsx";
 import ProgressBar from "../components/ProgressBar.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
@@ -175,7 +175,7 @@ export default function StudentDashboard() {
                       <p>
                         <span className="font-semibold">{event.isYou ? "You" : firstName(event.userName)}</span>{" "}
                         {EVENT_TEXT[event.type] ?? "updated"}{" "}
-                        {event.taskTitle ? <span className="font-medium">“{event.taskTitle}”</span> : "a task"}
+                        {EVENT_WITHOUT_TASK.has(event.type) ? null : event.taskTitle ? <span className="font-medium">“{event.taskTitle}”</span> : "a task"}
                       </p>
                       <p className="text-xs text-ink/70">
                         {formatTimestamp(event.occurredAt)}

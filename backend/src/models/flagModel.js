@@ -202,3 +202,79 @@ export async function insertImbalanceFlag(db, { groupId, userId, milestoneId, sh
     share,
   ]);
 }
+
+/**
+ * Low share (Features 5.3): for open milestones whose due time has passed, in
+ * groups of 4+, every member's share of the done points (members with none
+ * are included with 0). Also the window info needed to prorate excuses.
+ */
+export async function findSharesAfterDue(db, teacherId, nowLocal) {
+  const [rows] = await db.query(
+    `SELECT m.milestone_id AS milestoneId, m.project_id AS projectId, m.due_date AS dueDate,
+            gm.group_id AS groupId, gm.user_id AS userId,
+            (SELECT COUNT(*) FROM group_member x WHERE x.group_id = gm.group_id) AS memberCount,
+            COALESCE((SELECT SUM(t.points * o.share_percent) / 100
+                        FROM task t JOIN task_owner o ON o.task_id = t.task_id
+                       WHERE t.milestone_id = m.milestone_id AND t.group_id = gm.group_id
+                         AND t.status = 'done' AND o.user_id = gm.user_id), 0) AS points,
+            (SELECT DATE_FORMAT(MAX(prev.due_date), '%Y-%m-%d') FROM milestone prev
+              WHERE prev.project_id = m.project_id AND prev.due_date < m.due_date) AS previousDueDay
+       FROM milestone m
+       JOIN project p        ON p.project_id = m.project_id
+       JOIN \`class\` c      ON c.class_id = p.class_id
+       JOIN project_group g  ON g.project_id = p.project_id
+       JOIN group_member gm  ON gm.group_id = g.group_id
+      WHERE c.teacher_id = ? AND m.closed_at IS NULL AND m.due_date < ?
+        AND (SELECT COUNT(*) FROM group_member x WHERE x.group_id = g.group_id) >= 4`,
+    [teacherId, nowLocal]
+  );
+  return rows.map((r) => ({ ...r, points: Number(r.points), memberCount: Number(r.memberCount) }));
+}
+
+export async function insertLowShareFlag(db, { groupId, userId, milestoneId, share }) {
+  await db.query("INSERT INTO flag (flag_type, group_id, user_id, milestone_id, share) VALUES ('low_share', ?, ?, ?, ?)", [
+    groupId,
+    userId,
+    milestoneId,
+    share,
+  ]);
+}
+
+/**
+ * One mismatch case of the teacher's classes, with the member's group in that
+ * project and the milestone's dates (for Side-by-Side Evidence). null if the
+ * case is not in the teacher's classes.
+ */
+export async function findMismatchForTeacher(db, teacherId, caseId) {
+  const [rows] = await db.query(
+    `SELECT mc.case_id AS id, mc.user_id AS userId, mc.activity_rank AS activityRank, mc.rating_rank AS ratingRank,
+            mc.gap, mc.status, m.milestone_id AS milestoneId, m.title AS milestoneTitle, m.project_id AS projectId,
+            DATE_FORMAT(m.due_date, '%Y-%m-%d') AS dueDay, m.due_date AS dueDate,
+            g.group_id AS groupId, g.group_name AS groupName, u.full_name AS userName
+       FROM mismatch_case mc
+       JOIN milestone m      ON m.milestone_id = mc.milestone_id
+       JOIN project p        ON p.project_id = m.project_id
+       JOIN \`class\` c        ON c.class_id = p.class_id
+       JOIN \`user\` u         ON u.user_id = mc.user_id
+       JOIN project_group g  ON g.project_id = p.project_id
+       JOIN group_member gm  ON gm.group_id = g.group_id AND gm.user_id = mc.user_id
+      WHERE mc.case_id = ? AND c.teacher_id = ?`,
+    [caseId, teacherId]
+  );
+  return rows[0] ?? null;
+}
+
+/** A group's log entries between two UTC times (oldest first). */
+export async function findGroupEventsBetween(db, groupId, fromUtc, toUtc) {
+  const [rows] = await db.query(
+    `SELECT e.event_id AS id, e.user_id AS userId, e.event_type AS type, e.ref_id AS refId,
+            e.occurred_at AS occurredAt, e.source, e.synced_later AS syncedLater, e.is_verified AS isVerified,
+            t.title AS taskTitle
+       FROM activity_event e
+       LEFT JOIN task t ON t.task_id = e.ref_id
+      WHERE e.group_id = ? AND e.occurred_at BETWEEN ? AND ?
+      ORDER BY e.occurred_at, e.event_id`,
+    [groupId, fromUtc, toUtc]
+  );
+  return rows.map((r) => ({ ...r, syncedLater: Boolean(r.syncedLater), isVerified: Boolean(r.isVerified) }));
+}

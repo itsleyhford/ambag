@@ -43,3 +43,13 @@ export function addFileReceipt(taskId, file) {
 
 /** Download link; the login cookie goes with it, and the server checks access. */
 export const receiptFileUrl = (receiptId) => apiUrl(`/receipts/${id(receiptId)}/file`);
+
+/** Edit title, size and deadline ("YYYY-MM-DD" or ""). The teacher may change only the size. */
+export const updateTask = (taskId, { title, size, deadline }) =>
+  apiRequest(`/tasks/${id(taskId)}`, { method: "PATCH", body: { title, size, deadline } });
+
+/* Handoff: the primary owner offers the task; the teammate must accept. */
+export const requestHandoff = (taskId, toUserId) =>
+  apiRequest(`/tasks/${id(taskId)}/handoff`, { method: "POST", body: { toUserId } });
+export const acceptHandoff = (taskId) => apiRequest(`/tasks/${id(taskId)}/handoff/accept`, { method: "POST" });
+export const declineHandoff = (taskId) => apiRequest(`/tasks/${id(taskId)}/handoff/decline`, { method: "POST" });

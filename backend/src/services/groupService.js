@@ -11,6 +11,8 @@ import { HttpError } from "../utils/httpError.js";
 import * as projectModel from "../models/projectModel.js";
 import * as groupModel from "../models/groupModel.js";
 import * as classModel from "../models/classModel.js";
+import * as taskModel from "../models/taskModel.js";
+import { POINTS_BY_SIZE } from "./taskService.js";
 
 export async function createGroup(teacherId, projectId, { groupName }) {
   return withTransaction(async (conn) => {
@@ -21,8 +23,37 @@ export async function createGroup(teacherId, projectId, { groupName }) {
       throw new HttpError(409, message, { groupName: message });
     }
     const id = await groupModel.createGroup(conn, { projectId, name: groupName });
-    return { id, name: groupName, members: [] };
+    const suggested = await addTemplateTasks(conn, teacherId, projectId, id);
+    return { id, name: groupName, members: [], suggestedTasks: suggested };
   });
+}
+
+/**
+ * Project templates: a new group of a templated project starts with the
+ * template's suggested tasks (still unclaimed, so members choose freely).
+ * Presets are matched to the project's milestones by date order. Nothing is
+ * written to the activity log: the teacher is not a member doing work.
+ */
+async function addTemplateTasks(conn, teacherId, projectId, groupId) {
+  const found = await projectModel.findTemplateOfProject(conn, projectId);
+  if (!found) return 0;
+  let count = 0;
+  for (const [i, milestoneId] of found.milestoneIds.entries()) {
+    for (const t of found.presets[i]?.tasks ?? []) {
+      if (!POINTS_BY_SIZE[t.size] || !t.title) continue;
+      await taskModel.createTask(conn, {
+        milestoneId,
+        groupId,
+        createdBy: teacherId,
+        title: String(t.title).slice(0, 150),
+        size: t.size,
+        points: POINTS_BY_SIZE[t.size],
+        deadline: null,
+      });
+      count += 1;
+    }
+  }
+  return count;
 }
 
 /** Loads a group and checks that this teacher owns its class (404 otherwise). */

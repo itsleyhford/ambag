@@ -70,7 +70,14 @@ export const EVENT_TEXT = {
   shares_changed: "shared",
   share_confirmed: "confirmed a share of",
   comment_added: "commented on",
+  task_edited: "edited",
+  task_resized: "changed the size of",
+  task_handed_off: "took over",
+  agreement_accepted: "accepted the team agreement",
 };
+
+/** Log entries that are not about one task (no task title after the verb). */
+export const EVENT_WITHOUT_TASK = new Set(["agreement_accepted"]);
 
 /** Labels for the log's "Kind of entry" filter. */
 export const EVENT_FILTERS = [
@@ -84,6 +91,10 @@ export const EVENT_FILTERS = [
   ["task_created", "New tasks"],
   ["task_unclaimed", "Given up"],
   ["task_deleted", "Deleted tasks"],
+  ["task_edited", "Edited tasks"],
+  ["task_resized", "Size changes"],
+  ["task_handed_off", "Handoffs"],
+  ["agreement_accepted", "Team agreement"],
 ];
 
 /** "Ana Santos" -> "Ana" for the log; "You" for the viewer. */
@@ -136,6 +147,7 @@ export const FLAG_LABEL = {
   missed_deadline: "Missed deadline",
   no_claims: "No claims",
   imbalance: "Workload imbalance",
+  low_share: "Low share",
 };
 
 /** Shown when a change was saved in the offline queue instead of sent. */

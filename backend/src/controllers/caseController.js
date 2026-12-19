@@ -12,3 +12,7 @@ export async function resolveFlag(req, res) {
 export async function resolveMismatch(req, res) {
   res.json(await flagService.resolveMismatch(req.user, req.params.caseId, req.body));
 }
+
+export async function evidence(req, res) {
+  res.json(await flagService.getCaseEvidence(req.user, req.params.caseId));
+}

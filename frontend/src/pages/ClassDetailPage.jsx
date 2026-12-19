@@ -11,11 +11,13 @@ import {
   createGroup,
   createProject,
   getClassDetail,
+  getTemplates,
   regenerateClassCode,
   removeGroupMember,
 } from "../services/classService.js";
 import { formatDay } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
+import { ClassSettings, MilestoneList, ProjectActions } from "../components/ClassManage.jsx";
 import Avatar from "../components/Avatar.jsx";
 import TextField from "../components/TextField.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
@@ -72,6 +74,13 @@ function JoinCode({ cls, onChanged, setNotice }) {
     <div className="rounded-2xl bg-forest px-5 py-4 text-white">
       <p className="text-sm text-white/80">Join code</p>
       <p className="mt-1 font-display text-3xl font-extrabold tracking-[0.18em]">{cls.code}</p>
+      <p className="text-sm text-white/85">
+        {cls.codeExpired
+          ? "Expired. Make a new code or change the date."
+          : cls.codeExpiresOn
+            ? `Works until ${formatDay(cls.codeExpiresOn)}`
+            : "Never expires"}
+      </p>
       {confirming ? (
         <div className="mt-3 space-y-2">
           <p className="text-sm text-white/90">The old code will stop working. Students who already joined stay in.</p>
@@ -102,12 +111,73 @@ function JoinCode({ cls, onChanged, setNotice }) {
 
 const emptyMilestone = () => ({ key: crypto.randomUUID(), title: "", dueDate: "", claimDeadline: "" });
 
+/** "YYYY-MM-DD" in Manila, `days` from today (template dates are a starting point; edit freely). */
+function manilaDay(days) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + days * 864e5));
+}
+
+/**
+ * Project templates (Features 8.4): picking one fills in its milestones with
+ * dates counted from today. Groups added later start with its suggested tasks.
+ */
+function TemplatePicker({ templateId, onPick }) {
+  const { data, error } = useApi(() => getTemplates(), "templates");
+  const templates = data?.templates ?? [];
+  const picked = templates.find((t) => t.id === templateId);
+  const taskCount = picked ? picked.milestones.reduce((n, m) => n + (m.tasks?.length ?? 0), 0) : 0;
+  return (
+    <div className="mt-4 max-w-xl">
+      <label htmlFor="project-template" className="text-sm font-semibold">
+        Start from
+      </label>
+      <select
+        id="project-template"
+        value={templateId ?? ""}
+        onChange={(e) => onPick(templates.find((t) => t.id === Number(e.target.value)) ?? null)}
+        className="mt-1.5 h-12 w-full rounded-xl border-[1.5px] border-[#EADFCB] bg-surface px-3"
+      >
+        <option value="">Blank project</option>
+        {templates.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name} template ({t.milestones.length} milestones)
+          </option>
+        ))}
+      </select>
+      {error && <p className="mt-1 text-sm text-ink/70">Templates couldn't load. You can still start a blank project.</p>}
+      {picked && (
+        <p className="mt-1 text-sm text-ink/75">
+          Milestones are filled in below; change anything you like. Each group you add gets {taskCount} suggested tasks to claim.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function NewProjectForm({ classId, onCreated, onCancel }) {
   const [title, setTitle] = useState("");
   const [milestones, setMilestones] = useState([emptyMilestone()]);
+  const [templateId, setTemplateId] = useState(null);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  function pickTemplate(template) {
+    setTemplateId(template?.id ?? null);
+    setErrors({});
+    if (!template) {
+      setMilestones([emptyMilestone()]);
+      return;
+    }
+    if (!title.trim()) setTitle(template.name);
+    setMilestones(
+      template.milestones.map((m) => ({
+        key: crypto.randomUUID(),
+        title: m.title,
+        dueDate: manilaDay(m.dueInDays),
+        claimDeadline: m.claimInDays ? manilaDay(m.claimInDays) : "",
+      }))
+    );
+  }
 
   function updateMilestone(index, field, value) {
     setMilestones((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
@@ -136,6 +206,7 @@ function NewProjectForm({ classId, onCreated, onCancel }) {
     try {
       const result = await createProject(classId, {
         title: title.trim(),
+        templateId: templateId ?? undefined,
         milestones: milestones.map((m) => ({
           title: m.title.trim(),
           dueDate: m.dueDate,
@@ -159,6 +230,7 @@ function NewProjectForm({ classId, onCreated, onCancel }) {
       <p className="mt-1 text-sm text-ink/75">
         Score weights start at 50% effort, 30% peer rating and 20% on-time delivery.
       </p>
+      <TemplatePicker templateId={templateId} onPick={pickTemplate} />
       <TextField
         label="Project title"
         className="mt-4 max-w-xl"
@@ -343,8 +415,12 @@ function NewGroupForm({ project, onChanged, setNotice }) {
     setBusy(true);
     setError("");
     try {
-      await createGroup(project.id, name.trim());
-      setNotice({ tone: "ok", text: `${name.trim()} was added to ${project.title}.` });
+      const result = await createGroup(project.id, name.trim());
+      const suggested = result.group?.suggestedTasks ?? 0;
+      setNotice({
+        tone: "ok",
+        text: `${name.trim()} was added to ${project.title}.${suggested ? ` It starts with ${suggested} suggested tasks from the template.` : ""}`,
+      });
       setName(`Group ${project.groups.length + 2}`);
       onChanged();
     } catch (err) {
@@ -384,24 +460,10 @@ function ProjectSection({ project, onChanged }) {
             Weights {project.weights.effort}% effort · {project.weights.peer}% peer rating · {project.weights.timely}% on time
           </p>
         </div>
-        <Link to={`/projects/${project.id}/settings`} className="text-sm font-semibold text-leaf hover:text-forest">
-          Settings
-        </Link>
+        <ProjectActions project={project} onChanged={onChanged} setNotice={setNotice} />
       </div>
 
-      <ol className="mt-4 flex flex-wrap gap-2">
-        {project.milestones.map((m) => (
-          <li key={m.id}>
-            <Link
-              to={`/milestones/${m.id}/report`}
-              className="block rounded-full bg-mint px-3 py-1 text-sm font-medium text-forest hover:bg-leaf hover:text-white"
-            >
-              {m.title} · {m.closedAt ? "closed · see report" : `due ${formatDay(m.dueDate)}`}
-              {!m.closedAt && m.claimDeadline ? ` · claim by ${formatDay(m.claimDeadline)}` : ""}
-            </Link>
-          </li>
-        ))}
-      </ol>
+      <MilestoneList project={project} onChanged={onChanged} setNotice={setNotice} />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <h4 className="text-lg font-semibold">Groups</h4>
@@ -508,7 +570,10 @@ function ClassDetail({ classId }) {
         </div>
 
         <aside className="space-y-6">
-          <JoinCode cls={cls} onChanged={reload} setNotice={setNotice} />
+          <div className="space-y-2">
+            <JoinCode cls={cls} onChanged={reload} setNotice={setNotice} />
+            <ClassSettings key={`${cls.name}|${cls.codeExpiresOn}`} cls={cls} onChanged={reload} setNotice={setNotice} />
+          </div>
           <section aria-labelledby="students-title" className={CARD}>
             <h2 id="students-title" className="text-lg font-semibold">
               Students

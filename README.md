@@ -70,7 +70,7 @@ cookie works without extra settings. `frontend/.env.example` explains
 | `/groups/:groupId/invisible` | Teacher: a group's invisible work with Approve / Reject |
 | `/accounts` | Admin: search accounts, approve/decline teachers, deactivate/reactivate, reset passwords, admin log |
 | `/change-password` | Everyone: change your password (forced after an admin reset) |
-| `/projects/:projectId/settings` | Teacher: score weights, factor range and thresholds for one project, backdate limit for the class |
+| `/projects/:projectId/settings` | Teacher: score weights, factor range and thresholds for one project, backdate limit for the class, and the team agreement |
 
 ## API so far
 
@@ -132,6 +132,25 @@ cookie works without extra settings. `frontend/.env.example` explains
 | GET | `/api/projects/:projectId/settings` | Class teacher: the project's weights and thresholds |
 | PUT | `/api/projects/:projectId/settings` | Class teacher: save them (weights must add up to 100) |
 
+| PATCH / DELETE | `/api/classes/:classId` | Class teacher: rename, set when the join code expires / delete (only with no projects) |
+| PATCH / DELETE | `/api/projects/:projectId` | Class teacher: rename / delete (only before any task, log entry, excuse or flag exists) |
+| POST | `/api/projects/:projectId/milestones` | Class teacher: add a milestone (10 at most) |
+| PATCH / DELETE | `/api/milestones/:milestoneId` | Class teacher: edit an open milestone / delete one with no work (never the last one) |
+| PATCH | `/api/tasks/:taskId` | Owner (or creator while unclaimed): title, size, deadline. Size only in To do. Teacher: size override only |
+| POST | `/api/tasks/:taskId/handoff` | Primary owner: offer the task to a teammate |
+| POST | `/api/tasks/:taskId/handoff/accept` | The teammate: take over as primary owner (agreement and claim cap are checked) |
+| POST | `/api/tasks/:taskId/handoff/decline` | The teammate declines, or the owner cancels |
+| GET / PUT | `/api/projects/:projectId/agreement` | Class teacher: the team agreement (new text = new version everyone accepts again) |
+| GET | `/api/groups/:groupId/agreement` | Member or class teacher: the agreement and who accepted it |
+| POST | `/api/groups/:groupId/agreement/accept` | Member: accept it (needed before claiming tasks) |
+| POST | `/api/groups/:groupId/concerns` | Member: private note to the teacher (never in the log) |
+| GET | `/api/concerns/mine` | Student: notes you sent and their status |
+| GET / PATCH | `/api/concerns`, `/api/concerns/:concernId` | Teacher: notes in your classes / mark `read` or `resolved` |
+| GET | `/api/cases/:caseId/evidence` | Teacher: a mismatch case's log entries next to the ratings received |
+| GET | `/api/templates` | Teacher: project templates |
+| GET | `/api/milestones/:milestoneId/report.csv` | Class teacher: fairness report as CSV |
+| GET | `/api/projects/:projectId/summary.csv` | Class teacher: points, invisible work and final factor per member as CSV |
+
 Register and login are limited to 10 tries per 15 minutes per IP address, and joining a class to 20.
 
 Work-receipt files: PDF, Word, Excel, PowerPoint, PNG or JPG up to `MAX_UPLOAD_MB` (10 MB). The server checks the file's first bytes, not just its name, and saves it under a random name in `UPLOAD_DIR` (`backend/uploads/`, ignored by Git).
@@ -178,4 +197,17 @@ TiDB has no scheduled jobs, so the flag check runs when a teacher opens **Case r
 - **No claims:** after the claim deadline, a member who claimed nothing, and each task nobody claimed (never auto-assigned).
 - **Workload imbalance:** in groups of 4 or more, a member holding more than `project.imbalance_pct` (default 60%) of the group's done points.
 
+- **Low share:** in groups of 4 or more, after a milestone's due date and before it closes, a member holding less than half of their expected share of the done points. The expected share is an equal share, lowered for approved excuse days.
+
 Days covered by an approved excuse never raise Inactive or Missed deadline flags. Students never see flags.
+
+## Teamwork features
+
+- **Team agreement:** the teacher writes it on the project's settings page. Each member accepts it on the task board before they can claim or take over a task. Editing it makes a new version that everyone accepts again; old versions and acceptances are kept.
+- **Silent concern:** "Private note to teacher" on the task board. Only the teacher sees it (in Case review), and it is not written to the activity log.
+- **Handoff:** the primary owner offers a task to a teammate, who must accept. Nobody gets work dumped on them.
+- **Excuse Shield:** approved excuse days inside a milestone (from the previous milestone's due date, or 14 days) lower that member's expected share in the fairness report's effort score (never below 25% of a full share). The student Fair-Share Meter is not changed, so teammates can't guess who had an excuse.
+- **Side-by-side evidence:** in Case review, "Show evidence" puts a member's log entries next to the ratings they received, with each rating's weight.
+- **Deadline Rush Meter:** on the fairness report, the share of finished points that were finished on the due day (Manila time) or later, per group and member.
+- **Project templates:** Capstone, Research paper, Presentation and Coding project. Picking one fills in the milestones; each new group gets the template's suggested tasks (unclaimed).
+- **Export:** "Download CSV" on the fairness report and "Export CSV" on each project. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheets don't run them as formulas (CSV injection). "Print or save as PDF" uses the browser's print dialog; the sidebar is hidden when printing.

@@ -1,6 +1,6 @@
 // frontend/src/services/reportService.js
 // Fairness reports (teachers only; the server checks it is your class).
-import { apiRequest } from "./apiClient.js";
+import { apiRequest, apiUrl } from "./apiClient.js";
 
 const id = encodeURIComponent;
 
@@ -13,3 +13,7 @@ export const decideReport = (reportId, body) => apiRequest(`/reports/${id(report
 
 /** Students: their own finalized results (no peer score, no factor). */
 export const getMyResults = () => apiRequest("/results");
+
+/** CSV downloads (teacher only; the login cookie goes with the link). */
+export const reportCsvUrl = (milestoneId) => apiUrl(`/milestones/${id(milestoneId)}/report.csv`);
+export const projectCsvUrl = (projectId) => apiUrl(`/projects/${id(projectId)}/summary.csv`);

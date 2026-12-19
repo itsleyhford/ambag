@@ -179,7 +179,7 @@ export default function AppShell({ children }) {
     <div className="paper min-h-dvh lg:flex">
       {/* Laptop sidebar: the green column stretches with the page (so it never
           stops halfway down), and its content stays in view while scrolling. */}
-      <aside className="hidden w-72 flex-none bg-forest lg:block">
+      <aside className="hidden w-72 flex-none bg-forest lg:block print:hidden">
         <div className="sticky top-0 h-dvh overflow-y-auto">
           <SidebarContent />
         </div>
@@ -187,7 +187,7 @@ export default function AppShell({ children }) {
 
       <div className="min-w-0 flex-1">
         {/* Small screens: top bar + slide-in menu */}
-        <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sloth/10 bg-cream/90 px-4 backdrop-blur lg:hidden">
+        <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sloth/10 bg-cream/90 px-4 backdrop-blur lg:hidden print:hidden">
           <span className="font-display text-xl font-extrabold text-sloth">AMBAG</span>
           <button
             type="button"
@@ -207,7 +207,7 @@ export default function AppShell({ children }) {
             </div>
           </div>
         )}
-        <main id="main" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+        <main id="main" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

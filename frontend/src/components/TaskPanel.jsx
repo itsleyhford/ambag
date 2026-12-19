@@ -4,6 +4,7 @@
 // Uses <dialog> so the browser handles focus, Escape and the backdrop.
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../hooks/useApi.js";
+import { useAuth } from "../hooks/useAuth.js";
 import {
   addComment,
   addFileReceipt,
@@ -16,6 +17,10 @@ import {
   setShares,
   setTaskStatus,
   unclaimTask,
+  updateTask,
+  requestHandoff,
+  acceptHandoff,
+  declineHandoff,
 } from "../services/taskService.js";
 import { QUEUED_TEXT, SIZE_LABEL, STATUS_LABEL, formatDay, formatTimestamp } from "../services/format.js";
 import Avatar from "./Avatar.jsx";
@@ -231,7 +236,173 @@ function ReceiptForm({ taskId, taskTitle, run }) {
   );
 }
 
+/* ---------- Edit task ---------- */
+
+/**
+ * Students who own the task edit its title, size (only while To do) and
+ * deadline. The teacher only changes the size ("teacher override").
+ */
+function EditTaskForm({ task, teacher, onSaved, onCancel }) {
+  const [title, setTitle] = useState(task.title);
+  const [size, setSize] = useState(task.size);
+  const [deadline, setDeadline] = useState(task.deadline ? String(task.deadline).slice(0, 10) : "");
+  const [error, setError] = useState(null);
+  const [fields, setFields] = useState({});
+  const [busy, setBusy] = useState(false);
+  const sizeLocked = !teacher && task.status !== "todo";
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setFields({});
+    try {
+      await updateTask(task.id, { title: title.trim(), size, deadline });
+      onSaved(teacher ? "Size changed. It's in the log as a teacher override." : "Task saved.");
+    } catch (err) {
+      setFields(err.fields ?? {});
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-3 rounded-2xl bg-cream/70 p-4">
+      <h3 className="font-semibold">{teacher ? "Change size (teacher override)" : "Edit task"}</h3>
+      {!teacher && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Title
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} aria-invalid={fields.title ? "true" : undefined} className={INPUT} />
+          {fields.title && <span className="text-sm font-normal text-danger">{fields.title}</span>}
+        </label>
+      )}
+      <fieldset>
+        <legend className="text-sm font-semibold">Size</legend>
+        <div className="mt-1.5 flex gap-2">
+          {["small", "medium", "large"].map((s) => (
+            <label key={s} className={`cursor-pointer rounded-xl border-[1.5px] px-3 py-1.5 text-sm font-semibold ${size === s ? "border-forest bg-forest text-white" : "border-[#EADFCB] bg-surface"} ${sizeLocked ? "cursor-not-allowed opacity-60" : ""}`}>
+              <input type="radio" name="edit-size" value={s} checked={size === s} disabled={sizeLocked} onChange={() => setSize(s)} className="sr-only" />
+              {SIZE_LABEL[s]}
+            </label>
+          ))}
+        </div>
+        {sizeLocked && <p className="mt-1 text-xs text-ink/75">Work has started, so only the teacher can change the size now.</p>}
+        {fields.size && <p className="mt-1 text-sm text-danger">{fields.size}</p>}
+      </fieldset>
+      {!teacher && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Deadline <span className="font-normal text-ink/70">(optional)</span>
+          <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={INPUT} />
+          {fields.deadline && <span className="text-sm font-normal text-danger">{fields.deadline}</span>}
+        </label>
+      )}
+      {error && !Object.keys(fields).length && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy} className={PRIMARY}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={SECONDARY}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /* ---------- Panel ---------- */
+
+/* ---------- Handoff (Features 1.4) ---------- */
+
+/**
+ * The primary owner offers the task to a teammate, who must accept it (so
+ * nobody gets work dumped on them). Accepting makes them the primary owner.
+ */
+function HandoffBox({ task, members, me, isPrimary, busy, run }) {
+  const [to, setTo] = useState("");
+  const [error, setError] = useState(null);
+  const nameOf = (userId) => members.find((m) => m.id === userId)?.name ?? "a teammate";
+  const primary = task.owners.find((o) => o.type === "primary");
+
+  if (task.handoffTo === me) {
+    return (
+      <div className="rounded-2xl border border-amber bg-[#FDF1DC] p-4">
+        <p className="text-sm font-semibold">{primary?.name ?? "The owner"} wants to hand this task to you.</p>
+        <p className="mt-0.5 text-sm text-ink/75">If you accept, you become its primary owner and their share moves to you.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => run(() => acceptHandoff(task.id), "The task is yours now.")} className={PRIMARY}>
+            Accept task
+          </button>
+          <button type="button" disabled={busy} onClick={() => run(() => declineHandoff(task.id), "You declined the handoff.")} className={SECONDARY}>
+            Decline
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!isPrimary) return null;
+  if (task.handoffTo) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3 text-sm ring-1 ring-[#EADFCB]">
+        <p>
+          Waiting for <span className="font-semibold">{nameOf(task.handoffTo)}</span> to accept this task.
+        </p>
+        <button type="button" disabled={busy} onClick={() => run(() => declineHandoff(task.id), "Handoff cancelled.")} className={SECONDARY}>
+          Cancel handoff
+        </button>
+      </div>
+    );
+  }
+
+  const teammates = members.filter((m) => m.id !== me);
+  if (teammates.length === 0) return null;
+  function submit(event) {
+    event.preventDefault();
+    if (!to) {
+      setError("Choose a teammate.");
+      return;
+    }
+    setError(null);
+    run(
+      () => requestHandoff(task.id, Number(to)),
+      `Sent. ${nameOf(Number(to))} needs to accept it.`,
+      () => setTo(""),
+      (err) => setError(err.fields?.toUserId ?? err.message)
+    );
+  }
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
+        Hand off to a teammate
+        <select
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          aria-invalid={Boolean(error)}
+          className="h-10 rounded-xl border-[1.5px] border-[#EADFCB] bg-surface px-3 font-medium"
+        >
+          <option value="">Choose…</option>
+          {teammates.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" disabled={busy} className={SECONDARY}>
+        Offer task
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
 
 function PanelBody({ taskId, board, me, onChanged, onClose }) {
   const { data, error, loading, reload } = useApi(() => getTask(taskId), `task:${taskId}`);
@@ -239,6 +410,8 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
   const [busy, setBusy] = useState(false);
   const [editingShares, setEditingShares] = useState(false);
   const [comment, setComment] = useState("");
+  const [editing, setEditing] = useState(false);
+  const { user } = useAuth();
 
   /** Runs an action, shows the result, and refreshes the task and the board. */
   async function run(action, success, after, onError) {
@@ -298,6 +471,28 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
         </p>
       )}
       {closed && <p className="rounded-xl bg-[#FDF1DC] px-4 py-2 text-sm text-ink">This milestone is closed. Nothing can change.</p>}
+
+      {/* Edit: the task's owner (or creator while unclaimed), or the teacher for size */}
+      {!closed &&
+        (editing ? (
+          <EditTaskForm
+            task={task}
+            teacher={user.role === "teacher"}
+            onCancel={() => setEditing(false)}
+            onSaved={(text) => {
+              setEditing(false);
+              setNotice({ tone: "ok", text });
+              reload();
+              onChanged();
+            }}
+          />
+        ) : (
+          (user.role === "teacher" || (canEdit && !done && (isPrimary || (task.owners.length === 0 && task.createdBy === me)))) && (
+            <button type="button" onClick={() => setEditing(true)} className="text-sm font-semibold text-leaf hover:text-forest">
+              {user.role === "teacher" ? "Change size" : "Edit task"}
+            </button>
+          )
+        ))}
 
       {/* Actions */}
       {canEdit && !closed && (
@@ -377,6 +572,10 @@ function PanelBody({ taskId, board, me, onChanged, onClose }) {
           </ul>
         )}
       </Section>
+
+      {canEdit && !closed && !done && task.owners.length > 0 && (
+        <HandoffBox task={task} members={board.members} me={me} isPrimary={isPrimary} busy={busy} run={run} />
+      )}
 
       <Section title={`Work receipts (${receipts.length})`}>
         {receipts.length === 0 ? (

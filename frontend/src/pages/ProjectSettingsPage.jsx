@@ -7,6 +7,8 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
 import { getProjectSettings, saveProjectSettings } from "../services/settingsService.js";
+import { getProjectAgreement, saveProjectAgreement } from "../services/teamService.js";
+import { formatTimestamp } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
 
@@ -157,6 +159,98 @@ function SettingsForm({ projectId, initial }) {
   );
 }
 
+/**
+ * Team agreement (Features 2.4): members accept it before they can claim
+ * tasks. Saving different text makes a new version that everyone accepts
+ * again; old versions stay on record.
+ */
+function AgreementEditor({ projectId }) {
+  const { data, error, loading } = useApi(() => getProjectAgreement(projectId), `agreement-project:${projectId}`);
+  const [text, setText] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const current = data?.agreement ?? null;
+  const value = text ?? current?.text ?? "";
+
+  async function submit(event) {
+    event.preventDefault();
+    const trimmed = value.trim();
+    if (trimmed.length < 20) {
+      setStatus({ tone: "error", text: "Write at least 20 characters." });
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    try {
+      const result = await saveProjectAgreement(projectId, trimmed);
+      setText(result.agreement.text);
+      setStatus({
+        tone: "ok",
+        text: result.newVersion
+          ? "Saved as a new version. Every member must accept it again before claiming tasks."
+          : "No changes to save.",
+      });
+    } catch (err) {
+      setStatus({ tone: "error", text: err.fields?.text ?? err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-8 rounded-3xl border border-[#EADFCB] bg-surface p-6" aria-labelledby="agreement-title">
+      <h2 id="agreement-title" className="text-lg font-semibold">
+        Team agreement
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-ink/75">
+        Roles, meeting times and how fast members reply. Each member accepts it before claiming tasks. You see who accepted on each
+        group's task board.
+      </p>
+      {loading && !data ? (
+        <p className="mt-4 text-sm text-ink/70" role="status">
+          Loading the agreement…
+        </p>
+      ) : error && !data ? (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {error.message}
+        </p>
+      ) : (
+        <>
+          <label htmlFor="agreement-text" className="mt-4 block text-sm font-semibold">
+            Agreement text
+          </label>
+          <textarea
+            id="agreement-text"
+            rows={6}
+            maxLength={2000}
+            value={value}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="We reply in the group chat within 24 hours, meet every Friday at 4 PM, and attach proof before marking a task done."
+            className="mt-1.5 w-full rounded-xl border-[1.5px] border-[#EADFCB] bg-surface px-3.5 py-2.5 text-sm focus:border-forest focus:outline-none"
+          />
+          <p className="flex justify-between text-xs text-ink/60">
+            <span>{current ? `Current version saved ${formatTimestamp(current.createdAt)}` : "No agreement yet: members can claim freely."}</span>
+            <span>{value.length}/2000</span>
+          </p>
+          {status && (
+            <p
+              role={status.tone === "error" ? "alert" : "status"}
+              className={`mt-3 rounded-xl px-4 py-2 text-sm font-medium ${status.tone === "error" ? "bg-[#F9E3E1] text-danger" : "bg-mint text-forest"}`}
+            >
+              {status.text}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end">
+            <button type="submit" disabled={busy} className="press rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-white hover:bg-leaf disabled:opacity-60">
+              {busy ? "Saving…" : "Save agreement"}
+            </button>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
 function Settings({ projectId }) {
   const { data, error, loading, reload } = useApi(() => getProjectSettings(projectId), `settings:${projectId}`);
   if (loading && !data) return <LoadingState label="Loading settings…" />;
@@ -173,6 +267,7 @@ function Settings({ projectId }) {
       <p className="mt-1 text-sm font-medium text-sloth/90">{s.title}</p>
       <h1 className="mt-1 font-display text-4xl font-extrabold sm:text-5xl">Project settings</h1>
       <SettingsForm projectId={projectId} initial={s} />
+      <AgreementEditor projectId={projectId} />
     </>
   );
 }

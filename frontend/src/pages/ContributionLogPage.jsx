@@ -12,6 +12,7 @@ import { getGroupLog } from "../services/activityService.js";
 import {
   EVENT_FILTERS,
   EVENT_TEXT,
+  EVENT_WITHOUT_TASK,
   dayHeading,
   formatPoints,
   formatTime,
@@ -85,7 +86,11 @@ function Entry({ event, youId }) {
         <p>
           <span className="font-semibold">{whoLabel(event.userName, event.userId === youId)}</span>{" "}
           {EVENT_TEXT[event.type] ?? "updated"}{" "}
-          {event.taskTitle ? <span className="font-medium">“{event.taskTitle}”</span> : <span className="text-ink/70">a deleted task</span>}
+          {EVENT_WITHOUT_TASK.has(event.type) ? null : event.taskTitle ? (
+            <span className="font-medium">“{event.taskTitle}”</span>
+          ) : (
+            <span className="text-ink/70">a deleted task</span>
+          )}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/70">
           <time dateTime={event.occurredAt}>{formatTime(event.occurredAt)}</time>

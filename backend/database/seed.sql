@@ -23,11 +23,51 @@ INSERT INTO enrollment (class_id, user_id) VALUES
   (1, 3), (1, 4), (1, 5), (1, 6);
 
 -- One preset that teachers can start a project from.
+-- Templates preload milestones (due N days after the project starts) and
+-- suggested tasks with sizes, which are added to each new group.
 INSERT INTO project_template (template_id, template_name, milestones_json) VALUES
   (1, 'Capstone', JSON_ARRAY(
-     JSON_OBJECT('title', 'Chapter 1-3', 'tasks', JSON_ARRAY('medium', 'large', 'small')),
-     JSON_OBJECT('title', 'Prototype',   'tasks', JSON_ARRAY('large', 'large', 'medium')),
-     JSON_OBJECT('title', 'Final defense','tasks', JSON_ARRAY('medium', 'small'))));
+     JSON_OBJECT('title', 'Chapter 1-3', 'dueInDays', 21, 'claimInDays', 5, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Write Chapter 1 introduction', 'size', 'medium'),
+       JSON_OBJECT('title', 'Gather related literature', 'size', 'large'),
+       JSON_OBJECT('title', 'Draft survey questionnaire', 'size', 'small'))),
+     JSON_OBJECT('title', 'Prototype', 'dueInDays', 49, 'claimInDays', 28, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Design database ERD', 'size', 'medium'),
+       JSON_OBJECT('title', 'Build the main screens', 'size', 'large'),
+       JSON_OBJECT('title', 'Test with five users', 'size', 'medium'))),
+     JSON_OBJECT('title', 'Final defense', 'dueInDays', 70, 'claimInDays', 56, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Prepare the defense slides', 'size', 'medium'),
+       JSON_OBJECT('title', 'Write the user manual', 'size', 'small'))))),
+  (2, 'Research paper', JSON_ARRAY(
+     JSON_OBJECT('title', 'Proposal', 'dueInDays', 14, 'claimInDays', 3, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Choose and narrow the topic', 'size', 'small'),
+       JSON_OBJECT('title', 'Write the research questions', 'size', 'medium'))),
+     JSON_OBJECT('title', 'Review of related literature', 'dueInDays', 35, 'claimInDays', 17, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Find and summarize 10 sources', 'size', 'large'),
+       JSON_OBJECT('title', 'Write the synthesis', 'size', 'medium'))),
+     JSON_OBJECT('title', 'Final paper', 'dueInDays', 56, 'claimInDays', 38, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Gather and analyze data', 'size', 'large'),
+       JSON_OBJECT('title', 'Write results and discussion', 'size', 'large'),
+       JSON_OBJECT('title', 'Format references (APA)', 'size', 'small'))))),
+  (3, 'Presentation', JSON_ARRAY(
+     JSON_OBJECT('title', 'Outline', 'dueInDays', 7, 'claimInDays', 2, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Research the topic', 'size', 'medium'),
+       JSON_OBJECT('title', 'Write the outline', 'size', 'small'))),
+     JSON_OBJECT('title', 'Final presentation', 'dueInDays', 21, 'claimInDays', 9, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Design the slides', 'size', 'large'),
+       JSON_OBJECT('title', 'Write the speaker notes', 'size', 'medium'),
+       JSON_OBJECT('title', 'Rehearse and time the talk', 'size', 'small'))))),
+  (4, 'Coding project', JSON_ARRAY(
+     JSON_OBJECT('title', 'Planning', 'dueInDays', 10, 'claimInDays', 3, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Write the requirements', 'size', 'medium'),
+       JSON_OBJECT('title', 'Draw the screen wireframes', 'size', 'small'))),
+     JSON_OBJECT('title', 'Working build', 'dueInDays', 35, 'claimInDays', 14, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Set up the database', 'size', 'medium'),
+       JSON_OBJECT('title', 'Build the backend API', 'size', 'large'),
+       JSON_OBJECT('title', 'Build the frontend pages', 'size', 'large'))),
+     JSON_OBJECT('title', 'Release', 'dueInDays', 49, 'claimInDays', 38, 'tasks', JSON_ARRAY(
+       JSON_OBJECT('title', 'Fix bugs from testing', 'size', 'medium'),
+       JSON_OBJECT('title', 'Write the README and demo video', 'size', 'small')))));
 
 -- Default formula: 50/30/20 weights, factor range 0.80-1.10.
 INSERT INTO project (project_id, class_id, template_id, title) VALUES

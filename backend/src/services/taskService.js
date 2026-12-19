@@ -22,6 +22,7 @@ import * as groupModel from "../models/groupModel.js";
 import * as projectModel from "../models/projectModel.js";
 import * as activityModel from "../models/activityModel.js";
 import { getVisibleGroup, getVisibleTask, requireStudent } from "./accessService.js";
+import { assertAccepted } from "./agreementService.js";
 
 export const POINTS_BY_SIZE = { small: 1, medium: 3, large: 5 };
 
@@ -46,6 +47,7 @@ function toTask(t, owners) {
     deadline: t.deadline,
     completedAt: t.completed_at,
     createdBy: t.created_by,
+    handoffTo: t.handoff_to ?? null,
     receiptCount: Number(t.receipt_count ?? 0),
     commentCount: Number(t.comment_count ?? 0),
     owners: owners.filter((o) => o.task_id === t.id).map(toOwner),
@@ -129,6 +131,129 @@ export async function deleteTask(user, taskId) {
   });
 }
 
+/**
+ * Edit a task's title, size and deadline.
+ * - Students: the primary owner (or the creator while nobody owns it). The
+ *   size can only change while the task is still To do, because points
+ *   decide credit; a bigger size must still fit the claim cap.
+ * - Teacher: may change only the SIZE, at any time before the milestone
+ *   closes (the "teacher override" in the Features document).
+ * Every change is written to the activity log.
+ */
+export async function updateTask(user, taskId, { title, size, deadline }) {
+  return withTransaction(async (conn) => {
+    const task = await getVisibleTask(conn, user, taskId, { lock: true });
+    assertOpen(task);
+    const newPoints = POINTS_BY_SIZE[size];
+    const oldDeadlineDay = task.deadline ? String(task.deadline).slice(0, 10) : null;
+
+    if (user.role === "teacher") {
+      if (title !== task.title || (deadline ?? null) !== oldDeadlineDay) {
+        throw new HttpError(403, "Teachers can change a task's size. The group edits the title and deadline.");
+      }
+      if (size === task.size) return { id: taskId };
+      await taskModel.updateTask(conn, taskId, { title: task.title, size, points: newPoints, deadline: task.deadline });
+      await activityModel.addEvent(conn, { groupId: task.group_id, userId: user.id, eventType: "task_resized", refId: taskId });
+      return { id: taskId };
+    }
+
+    requireStudent(user);
+    const owners = await taskModel.findOwnersOfTasks(conn, [taskId]);
+    const primary = owners.find((o) => o.owner_type === "primary");
+    const allowed = primary ? primary.user_id === user.id : task.created_by === user.id;
+    if (!allowed) throw new HttpError(403, "Only the person who owns this task can edit it.");
+    if (task.status === "done") throw new HttpError(409, "Finished tasks can't be edited.");
+
+    const resized = size !== task.size;
+    if (resized && task.status !== "todo") {
+      throw new HttpError(409, "Work has started, so only the teacher can change the size now.", {
+        size: "Work has started, so only the teacher can change the size now.",
+      });
+    }
+    if (resized && newPoints > task.points) {
+      for (const o of owners) {
+        await assertClaimCap(conn, task, o.user_id, ((newPoints - task.points) * o.share_percent) / 100, o.user_id === user.id ? "You" : o.name);
+      }
+    }
+    if (deadline && deadline !== oldDeadlineDay && deadline < todayInZone(config.appTimezone)) {
+      throw new HttpError(400, "Please check the highlighted fields.", { deadline: "Pick today or a later date." });
+    }
+    await taskModel.updateTask(conn, taskId, {
+      title,
+      size,
+      points: newPoints,
+      deadline: deadline ? `${deadline} 23:59:00` : null,
+    });
+    await activityModel.addEvent(conn, {
+      groupId: task.group_id,
+      userId: user.id,
+      eventType: resized ? "task_resized" : "task_edited",
+      refId: taskId,
+    });
+    return { id: taskId };
+  });
+}
+
+/* ---------- Handoff ---------- */
+
+/**
+ * Handoff (Features 1.4): the primary owner offers the task to a teammate.
+ * Nothing changes until that teammate accepts, so nobody gets work dumped on
+ * them. On accept they become the primary owner with the old owner's share
+ * (plus any co-owner share they already had); the claim cap and the team
+ * agreement still apply. The old owner can cancel, the teammate can decline.
+ */
+export async function requestHandoff(user, taskId, { toUserId }) {
+  requireStudent(user);
+  return withTransaction(async (conn) => {
+    const task = await getVisibleTask(conn, user, taskId, { lock: true });
+    assertOpen(task);
+    if (task.status === "done") throw new HttpError(409, "Finished tasks can't be handed off.");
+    const owners = await taskModel.findOwnersOfTasks(conn, [taskId]);
+    const primary = owners.find((o) => o.owner_type === "primary");
+    if (!primary || primary.user_id !== user.id) throw new HttpError(403, "Only the primary owner can hand this task off.");
+    if (toUserId === user.id) throw new HttpError(400, "Choose a teammate, not yourself.", { toUserId: "Choose a teammate, not yourself." });
+    if (!(await groupModel.isMember(conn, task.group_id, toUserId))) {
+      throw new HttpError(400, "Choose someone from your group.", { toUserId: "Choose someone from your group." });
+    }
+    await taskModel.setHandoff(conn, taskId, toUserId);
+    return { handoffTo: toUserId };
+  });
+}
+
+/** The teammate accepts (true) or declines (false); the owner can cancel (false). */
+export async function answerHandoff(user, taskId, accept) {
+  requireStudent(user);
+  return withTransaction(async (conn) => {
+    const task = await getVisibleTask(conn, user, taskId, { lock: true });
+    assertOpen(task);
+    if (!task.handoff_to) throw new HttpError(409, "There is no handoff waiting for this task.");
+    const owners = await taskModel.findOwnersOfTasks(conn, [taskId]);
+    const primary = owners.find((o) => o.owner_type === "primary");
+    const isRecipient = task.handoff_to === user.id;
+
+    if (!accept) {
+      if (!isRecipient && primary?.user_id !== user.id) throw new HttpError(403, "This handoff isn't yours to answer.");
+      await taskModel.setHandoff(conn, taskId, null);
+      return { handoffTo: null };
+    }
+
+    if (!isRecipient) throw new HttpError(403, "Only the teammate it was offered to can accept it.");
+    if (task.status === "done" || !primary) {
+      await taskModel.setHandoff(conn, taskId, null);
+      throw new HttpError(409, "This task can't be handed off anymore.");
+    }
+    await assertAccepted(conn, task.project_id, user.id);
+    const mine = owners.find((o) => o.user_id === user.id);
+    const newShare = primary.share_percent + (mine?.share_percent ?? 0);
+    await assertClaimCap(conn, task, user.id, (task.points * primary.share_percent) / 100, "You");
+    await taskModel.transferPrimary(conn, taskId, primary.user_id, user.id, newShare);
+    await taskModel.setHandoff(conn, taskId, null);
+    await activityModel.addEvent(conn, { groupId: task.group_id, userId: user.id, eventType: "task_handed_off", refId: taskId });
+    return { handoffTo: null, primaryOwner: user.id };
+  });
+}
+
 /* ---------- Claiming and shares ---------- */
 
 /** Throws 409 if giving `userId` this many more points breaks the claim cap. */
@@ -153,6 +278,7 @@ export async function claimTask(user, taskId) {
     if (task.claim_deadline && task.claim_deadline < wallClockInZone(config.appTimezone)) throw new HttpError(409, "The claim deadline for this milestone has passed.");
     const owners = await taskModel.findOwnersOfTasks(conn, [taskId]);
     if (owners.length > 0) throw new HttpError(409, "Someone already claimed this task.");
+    await assertAccepted(conn, task.project_id, user.id); // Team Agreement first
     await assertClaimCap(conn, task, user.id, task.points, "You");
     await taskModel.addOwner(conn, { taskId, userId: user.id, ownerType: "primary", sharePercent: 100, confirmed: true });
     await activityModel.addEvent(conn, { groupId: task.group_id, userId: user.id, eventType: "task_claimed", refId: taskId });

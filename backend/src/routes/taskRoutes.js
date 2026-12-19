@@ -13,6 +13,8 @@ import {
   receiptSchema,
   taskSharesSchema,
   taskStatusSchema,
+  updateTaskSchema,
+  handoffSchema,
 } from "../utils/schemas.js";
 import * as taskController from "../controllers/taskController.js";
 
@@ -26,8 +28,12 @@ router.post("/groups/:groupId/tasks", student, idParams("groupId"), validate(cre
 
 router.get("/tasks/:taskId", viewer, task, taskController.detail);
 router.delete("/tasks/:taskId", student, task, taskController.remove);
+router.patch("/tasks/:taskId", viewer, task, validate(updateTaskSchema), taskController.update);
 router.post("/tasks/:taskId/claim", student, task, taskController.claim);
 router.post("/tasks/:taskId/unclaim", student, task, taskController.unclaim);
+router.post("/tasks/:taskId/handoff", student, task, validate(handoffSchema), taskController.requestHandoff);
+router.post("/tasks/:taskId/handoff/accept", student, task, taskController.acceptHandoff);
+router.post("/tasks/:taskId/handoff/decline", student, task, taskController.declineHandoff);
 router.put("/tasks/:taskId/owners", student, task, validate(taskSharesSchema), taskController.setShares);
 router.post("/tasks/:taskId/confirm-share", student, task, taskController.confirmShare);
 router.patch("/tasks/:taskId/status", student, task, validate(taskStatusSchema), taskController.setStatus);

@@ -12,6 +12,7 @@ const router = Router();
 const teacher = [requireAuth, requireRole("teacher")];
 
 router.get("/cases", teacher, caseController.queue);
+router.get("/cases/:caseId/evidence", teacher, idParams("caseId"), caseController.evidence);
 router.post("/flags/:flagId/resolve", teacher, idParams("flagId"), caseController.resolveFlag);
 router.post("/cases/:caseId/resolve", teacher, idParams("caseId"), validate(resolveCaseSchema), caseController.resolveMismatch);
 

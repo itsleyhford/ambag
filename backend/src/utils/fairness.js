@@ -100,6 +100,43 @@ export function checkRatingReliability(ratings) {
  * Returns { rows: [{ userId, effortScore, peerScore, timelinessScore, score,
  *                    factor, confidence, inputs }], mismatches: [...] }
  */
+/* ---------- Excuse Shield: prorated expected share (Features 6.4) ---------- */
+
+// A milestone's work window runs from the day after the previous milestone's
+// due date to its own due date. The first milestone uses the 14 days before
+// its due date.
+export const DEFAULT_WINDOW_DAYS = 14;
+// Even a member excused for most of the window is expected to do a quarter
+// of a full share, so one small task can't turn into a perfect effort score.
+export const MIN_AVAILABILITY = 0.25;
+
+const dayNumber = (day) => Math.round(Date.parse(`${day}T00:00:00Z`) / 864e5);
+
+/** { start, end } "YYYY-MM-DD" days of a milestone's window. */
+export function milestoneWindow(dueDay, previousDueDay) {
+  const end = dayNumber(dueDay);
+  const start = previousDueDay ? dayNumber(previousDueDay) + 1 : end - (DEFAULT_WINDOW_DAYS - 1);
+  const toDay = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+  return { start: toDay(Math.min(start, end)), end: toDay(end) };
+}
+
+/**
+ * How much of the window a member was available: approved excuse days inside
+ * the window are taken out (overlapping excuses count once).
+ * excuses: [{ startDate, endDate }] of ONE member.
+ */
+export function availability(window, excuses) {
+  const start = dayNumber(window.start);
+  const end = dayNumber(window.end);
+  const windowDays = end - start + 1;
+  const excusedDays = new Set();
+  for (const x of excuses) {
+    for (let d = Math.max(start, dayNumber(x.startDate)); d <= Math.min(end, dayNumber(x.endDate)); d += 1) excusedDays.add(d);
+  }
+  const share = Math.max(MIN_AVAILABILITY, 1 - excusedDays.size / windowDays);
+  return { windowDays, excusedDays: excusedDays.size, share };
+}
+
 export function buildGroupReport({ members, stats, ratings, project }) {
   const statOf = (id) => stats.get(id) ?? { points: 0, tasksOwned: 0, onTime: 0, events: 0 };
   const topPoints = Math.max(0, ...members.map((m) => statOf(m.id).points));
@@ -110,7 +147,10 @@ export function buildGroupReport({ members, stats, ratings, project }) {
     const totalWeight = received.reduce((sum, r) => sum + Number(r.weight), 0);
     const peerAvg = totalWeight > 0 ? received.reduce((sum, r) => sum + ratingAverage(r) * Number(r.weight), 0) / totalWeight : null;
 
-    const effortScore = topPoints > 0 ? (s.points / topPoints) * 100 : 0;
+    // Excused days lower what is expected of the member (Excuse Shield):
+    // effort = points ÷ (top member's points × share of the window available).
+    const available = s.availability ?? 1;
+    const effortScore = topPoints > 0 ? Math.min(100, (s.points / (topPoints * available)) * 100) : 0;
     // Nobody rated this member: use the middle of the scale and mark confidence Low.
     const peerScore = peerAvg === null ? 50 : ((peerAvg - 1) / 4) * 100;
     const timelinessScore = s.tasksOwned > 0 ? (s.onTime / s.tasksOwned) * 100 : 0;
@@ -131,6 +171,9 @@ export function buildGroupReport({ members, stats, ratings, project }) {
         invisiblePoints: round2(s.invisible ?? 0),
         invisibleLogged: s.invisibleLogged ?? 0,
         topPoints: round2(topPoints),
+        excusedDays: s.excusedDays ?? 0,
+        windowDays: s.windowDays ?? null,
+        availability: round2(available),
         tasksOwned: s.tasksOwned,
         onTime: s.onTime,
         late: s.tasksOwned - s.onTime,

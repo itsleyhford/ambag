@@ -21,6 +21,9 @@ import excuseRoutes from "./routes/excuseRoutes.js";
 import caseRoutes from "./routes/caseRoutes.js";
 import invisibleRoutes from "./routes/invisibleRoutes.js";
 import settingsRoutes from "./routes/settingsRoutes.js";
+import projectRoutes from "./routes/projectRoutes.js";
+import exportRoutes from "./routes/exportRoutes.js";
+import agreementRoutes from "./routes/agreementRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -57,6 +60,9 @@ export function createApp() {
   app.use("/api", caseRoutes);
   app.use("/api", invisibleRoutes);
   app.use("/api", settingsRoutes);
+  app.use("/api", projectRoutes);
+  app.use("/api", exportRoutes);
+  app.use("/api", agreementRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

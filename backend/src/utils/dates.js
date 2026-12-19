@@ -47,3 +47,14 @@ export function wallClockInZone(timeZone, utc = new Date()) {
   );
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
+
+/**
+ * The reverse of wallClockInZone: "YYYY-MM-DD HH:MM:SS" wall time in the zone
+ * -> the same moment as a UTC "YYYY-MM-DD HH:MM:SS" string (for columns that
+ * are compared with NOW(), which is UTC).
+ */
+export function wallTimeToUtc(timeZone, wall) {
+  const asIfUtc = new Date(`${wall.replace(" ", "T")}Z`);
+  const offsetMs = new Date(`${wallClockInZone(timeZone, asIfUtc).replace(" ", "T")}Z`) - asIfUtc;
+  return new Date(asIfUtc.getTime() - offsetMs).toISOString().slice(0, 19).replace("T", " ");
+}

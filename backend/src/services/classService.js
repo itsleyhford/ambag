@@ -3,7 +3,9 @@
 // - Only teachers create classes, and a teacher only ever sees their OWN
 //   classes (another teacher's class answers 404, as if it didn't exist).
 // - Students join with the class code. Expired codes are refused.
+import { config } from "../config/env.js";
 import { pool, withTransaction } from "../config/db.js";
+import { wallClockInZone } from "../utils/dates.js";
 import { HttpError } from "../utils/httpError.js";
 import { makeClassCode } from "../utils/classCode.js";
 import * as classModel from "../models/classModel.js";
@@ -91,7 +93,15 @@ export async function getClassDetail(teacherId, classId) {
   const members = await groupModel.findMembersOfGroups(pool, groups.map((g) => g.id));
 
   return {
-    class: { id: found.id, name: found.name, code: found.code, teacherName: found.teacher_name },
+    class: {
+      id: found.id,
+      name: found.name,
+      code: found.code,
+      teacherName: found.teacher_name,
+      // The last day the code works, in Manila time (null = never expires).
+      codeExpiresOn: found.code_expires_at ? wallClockInZone(config.appTimezone, String(found.code_expires_at)).slice(0, 10) : null,
+      codeExpired: Number(found.code_expired) === 1,
+    },
     students: students.map((s) => ({ id: s.id, name: s.name, email: s.email, joinedAt: s.joined_at })),
     projects: projects.map((p) => {
       const projectGroups = groups.filter((g) => g.project_id === p.id);

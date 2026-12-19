@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { useApi } from "../hooks/useApi.js";
-import { closeMilestone, decideReport, getReport } from "../services/reportService.js";
+import { closeMilestone, decideReport, getReport, reportCsvUrl } from "../services/reportService.js";
 import { formatDay, formatPoints, formatTimestamp } from "../services/format.js";
 import AppShell from "../components/AppShell.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -41,6 +41,10 @@ function Explain({ report, formula }) {
           : `${formatPoints(i.points)} pts done; the top member did ${formatPoints(i.topPoints)} pts`,
       score: report.effortScore,
       weight: formula.effort,
+      note:
+        i.excusedDays > 0
+          ? `Excuse Shield: ${i.excusedDays} of ${i.windowDays} days were excused, so effort is compared with ${Math.round(i.availability * 100)}% of a full share.`
+          : null,
     },
     {
       label: "Peer rating",
@@ -64,6 +68,7 @@ function Explain({ report, formula }) {
         <div key={p.label} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-cream px-3 py-2">
           <span>
             <span className="font-semibold">{p.label}</span> · {p.detail}
+            {p.note && <span className="mt-0.5 block text-xs text-forest">{p.note}</span>}
           </span>
           <span className="font-mono text-ink/80">
             {whole(p.score)} × {p.weight}%
@@ -269,12 +274,42 @@ function RatingsTable({ ratings }) {
   );
 }
 
+/* ---------- Deadline Rush Meter (Features 3.3) ---------- */
+
+function rushTone(pct) {
+  if (pct === null) return "bg-cream text-ink/70 ring-1 ring-[#EADFCB]";
+  if (pct >= 60) return "bg-[#F9E3E1] text-danger";
+  if (pct >= 30) return "bg-[#FDF1DC] text-ink";
+  return "bg-mint text-forest";
+}
+
+/** How much finished work was done on the due day or after it. */
+function RushMeter({ group }) {
+  const pct = group.rushPct;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+      <span className={`rounded-full px-2.5 py-1 font-semibold ${rushTone(pct)}`}>
+        {pct === null ? "Rush meter: nothing finished yet" : `Rush meter: ${pct}% of finished work was done on the due day`}
+      </span>
+      {pct !== null &&
+        group.members
+          .filter((m) => m.rushPct !== null)
+          .map((m) => (
+            <span key={m.id} className="rounded-full bg-cream px-2 py-0.5 text-ink/80 ring-1 ring-[#EADFCB]">
+              {m.name.split(" ")[0]} {m.rushPct}%
+            </span>
+          ))}
+    </div>
+  );
+}
+
 /* ---------- Group sections ---------- */
 
 function OpenGroup({ group }) {
   return (
     <section className="rounded-3xl border border-[#EADFCB] bg-surface p-6">
       <h2 className="text-lg font-semibold">{group.name}</h2>
+      <RushMeter group={group} />
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {group.members.map((m) => (
           <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-cream px-3 py-2.5">
@@ -307,6 +342,7 @@ function ClosedGroup({ group, formula, onSaved }) {
           {downWeighted > 0 ? ` · ${downWeighted} down-weighted (kept, with the reason)` : ""}
         </p>
       </div>
+      <RushMeter group={group} />
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[820px] table-fixed">
           <thead>
@@ -391,6 +427,16 @@ function Report({ milestoneId }) {
             Range {formula.minFactor.toFixed(2)}–{formula.maxFactor.toFixed(2)}
           </span>
         </div>
+      </div>
+      {/* Export (Features 8.5): CSV for Excel/Sheets; the browser's print
+          dialog saves the page as PDF (the sidebar is hidden when printing). */}
+      <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+        <a href={reportCsvUrl(milestone.id)} download className={SECONDARY}>
+          Download CSV
+        </a>
+        <button type="button" onClick={() => window.print()} className={SECONDARY}>
+          Print or save as PDF
+        </button>
       </div>
 
       {!milestone.closed && (

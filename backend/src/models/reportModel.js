@@ -184,3 +184,72 @@ export async function findOwnedTaskDetails(db, milestoneId, groupId, userId) {
   );
   return rows;
 }
+
+/** Due day ("YYYY-MM-DD") of the milestone before this one in the project, or null. */
+export async function findPreviousDueDay(db, projectId, dueDate, milestoneId) {
+  const [rows] = await db.query(
+    `SELECT DATE_FORMAT(due_date, '%Y-%m-%d') AS day FROM milestone
+      WHERE project_id = ? AND (due_date < ? OR (due_date = ? AND milestone_id < ?))
+      ORDER BY due_date DESC, milestone_id DESC LIMIT 1`,
+    [projectId, dueDate, dueDate, milestoneId]
+  );
+  return rows[0]?.day ?? null;
+}
+
+/* ---------- Export (Features 8.5) ---------- */
+
+/** The project with its class teacher (for the ownership check). */
+export async function findProjectForExport(db, projectId) {
+  const [rows] = await db.query(
+    `SELECT p.project_id AS id, p.title, c.class_name AS className, c.teacher_id AS teacherId
+       FROM project p JOIN \`class\` c ON c.class_id = p.class_id
+      WHERE p.project_id = ?`,
+    [projectId]
+  );
+  return rows[0] ?? null;
+}
+
+/** Per member of every group: finished tasks and their share of the points. */
+export async function findDonePointsOfProject(db, projectId) {
+  const [rows] = await db.query(
+    `SELECT t.group_id AS groupId, o.user_id AS userId,
+            COUNT(*) AS tasksDone, SUM(t.points * o.share_percent) / 100 AS points
+       FROM task t
+       JOIN task_owner o ON o.task_id = t.task_id
+       JOIN milestone m  ON m.milestone_id = t.milestone_id
+      WHERE m.project_id = ? AND t.status = 'done'
+      GROUP BY t.group_id, o.user_id`,
+    [projectId]
+  );
+  return rows.map((r) => ({ ...r, tasksDone: Number(r.tasksDone), points: Number(r.points) }));
+}
+
+/** Confirmed or approved invisible work points per member of the project. */
+export async function findCountedInvisibleOfProject(db, projectId) {
+  const [rows] = await db.query(
+    `SELECT w.group_id AS groupId, w.user_id AS userId, SUM(w.points) AS points
+       FROM invisible_work w
+       JOIN milestone m ON m.milestone_id = w.milestone_id
+      WHERE m.project_id = ? AND w.status IN ('confirmed', 'approved')
+      GROUP BY w.group_id, w.user_id`,
+    [projectId]
+  );
+  return rows.map((r) => ({ ...r, points: Number(r.points) }));
+}
+
+/** Milestones of the project (date order) and every decided factor in them. */
+export async function findDecisionsOfProject(db, projectId) {
+  const [milestones] = await db.query(
+    `SELECT milestone_id AS id, title, closed_at AS closedAt
+       FROM milestone WHERE project_id = ? ORDER BY due_date, milestone_id`,
+    [projectId]
+  );
+  const [reports] = await db.query(
+    `SELECT r.milestone_id AS milestoneId, r.user_id AS userId, r.teacher_decision AS decision,
+            r.factor, r.final_factor AS finalFactor
+       FROM fairness_report r JOIN milestone m ON m.milestone_id = r.milestone_id
+      WHERE m.project_id = ?`,
+    [projectId]
+  );
+  return { milestones, reports };
+}

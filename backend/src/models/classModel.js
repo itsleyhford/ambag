@@ -93,3 +93,13 @@ export async function addEnrollment(db, classId, userId) {
   const [result] = await db.query("INSERT IGNORE INTO enrollment (class_id, user_id) VALUES (?, ?)", [classId, userId]);
   return result.affectedRows === 1;
 }
+
+/** Renames a class and sets (or clears) when its join code expires. */
+export async function updateClass(db, classId, { name, codeExpiresAt }) {
+  await db.query("UPDATE `class` SET class_name = ?, code_expires_at = ? WHERE class_id = ?", [name, codeExpiresAt, classId]);
+}
+
+/** Deletes a class. Enrollments go with it (ON DELETE CASCADE). */
+export async function deleteClass(db, classId) {
+  await db.query("DELETE FROM `class` WHERE class_id = ?", [classId]);
+}

@@ -17,6 +17,7 @@ const FLAG_LABEL = {
   missed_deadline: "Missed deadline",
   no_claims: "No claims",
   imbalance: "Imbalance",
+  low_share: "Low share",
 };
 
 

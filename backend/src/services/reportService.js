@@ -9,7 +9,7 @@ import { config } from "../config/env.js";
 import { pool, withTransaction } from "../config/db.js";
 import { HttpError } from "../utils/httpError.js";
 import { wallClockInZone } from "../utils/dates.js";
-import { buildGroupReport, checkRatingReliability } from "../utils/fairness.js";
+import { availability, buildGroupReport, checkRatingReliability, milestoneWindow } from "../utils/fairness.js";
 import * as reportModel from "../models/reportModel.js";
 import * as ratingModel from "../models/ratingModel.js";
 import * as invisibleModel from "../models/invisibleModel.js";
@@ -43,7 +43,14 @@ async function loadGroups(db, projectId) {
  * due date), compared in Manila time. Tasks whose deadline falls inside an
  * approved excuse are left out of timeliness.
  */
-async function loadStats(db, milestoneId, groupId, invisibleCapPct) {
+/** The milestone's work window (for prorating excused days). */
+async function windowOf(db, milestone) {
+  const dueDay = String(milestone.due_date).slice(0, 10);
+  const previous = await reportModel.findPreviousDueDay(db, milestone.project_id, milestone.due_date, milestone.id);
+  return milestoneWindow(dueDay, previous);
+}
+
+async function loadStats(db, milestoneId, groupId, invisibleCapPct, window, memberIds = []) {
   const [owned, events, excuses, invisible] = await Promise.all([
     reportModel.findOwnedTasks(db, milestoneId, groupId),
     reportModel.countEvents(db, milestoneId, groupId),
@@ -76,7 +83,44 @@ async function loadStats(db, milestoneId, groupId, invisibleCapPct) {
     s.invisible = Math.min(w.points, (s.taskPoints * Number(invisibleCapPct)) / 100);
     s.points = s.taskPoints + s.invisible;
   }
+  // Excuse Shield: approved excuse days inside the window lower the expected share.
+  if (window) {
+    for (const id of new Set([...memberIds, ...stats.keys()])) {
+      const a = availability(window, excuses.filter((x) => x.userId === id));
+      Object.assign(statOf(id), { availability: a.share, excusedDays: a.excusedDays, windowDays: a.windowDays });
+    }
+  }
   return stats;
+}
+
+/**
+ * Deadline Rush Meter (Features 3.3): how much of the finished task points
+ * were finished on the milestone's due day (its last 24 hours, Manila time)
+ * or after it. High numbers mean the group left the work to the last minute.
+ */
+export function rushOf(owned, dueDay) {
+  const dayBefore = new Date(`${dueDay}T00:00:00Z`);
+  dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+  const rushStart = `${dayBefore.toISOString().slice(0, 10)} 23:59:59`;
+  const per = new Map();
+  let done = 0;
+  let late = 0;
+  for (const t of owned) {
+    if (t.status !== "done" || !t.completedAt) continue;
+    const pts = (t.points * t.share) / 100;
+    const inRush = wallClockInZone(config.appTimezone, t.completedAt) > rushStart;
+    const m = per.get(t.userId) ?? { done: 0, rush: 0 };
+    m.done += pts;
+    if (inRush) m.rush += pts;
+    per.set(t.userId, m);
+    done += pts;
+    if (inRush) late += pts;
+  }
+  const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
+  return {
+    pct: pct(late, done),
+    members: Object.fromEntries([...per].map(([id, m]) => [id, pct(m.rush, m.done)])),
+  };
 }
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
@@ -106,6 +150,7 @@ export async function closeMilestone(user, milestoneId) {
 
     await reportModel.closeMilestone(conn, milestoneId);
     await ratingModel.lockRatings(conn, milestoneId);
+    const window = await windowOf(conn, milestone);
 
     for (const group of await loadGroups(conn, milestone.project_id)) {
       const ratings = await ratingModel.findRatingsOfGroup(conn, milestoneId, group.id);
@@ -117,7 +162,7 @@ export async function closeMilestone(user, milestoneId) {
         await ratingModel.setWeight(conn, r.id, check.weight, check.reason);
         r.weight = check.weight;
       }
-      const stats = await loadStats(conn, milestoneId, group.id, milestone.invisible_cap_pct);
+      const stats = await loadStats(conn, milestoneId, group.id, milestone.invisible_cap_pct, window, group.members.map((m) => m.id));
       const { rows, mismatches } = buildGroupReport({ members: group.members, stats, ratings, project: milestone });
       for (const row of rows) await reportModel.insertReport(conn, milestoneId, row);
       for (const m of mismatches) await reportModel.insertMismatch(conn, milestoneId, m);
@@ -132,6 +177,7 @@ export async function getReport(user, milestoneId) {
   const milestone = await getOwnedMilestone(pool, user, milestoneId);
   const closed = Boolean(milestone.closed_at);
   const groups = await loadGroups(pool, milestone.project_id);
+  const window = await windowOf(pool, milestone);
   const [saved, mismatches] = closed
     ? await Promise.all([reportModel.findReportsOfMilestone(pool, milestoneId), reportModel.findMismatchesOfMilestone(pool, milestoneId)])
     : [[], []];
@@ -140,6 +186,7 @@ export async function getReport(user, milestoneId) {
   const outGroups = [];
   for (const group of groups) {
     const ratings = await ratingModel.findRatingsOfGroup(pool, milestoneId, group.id);
+    const rush = rushOf(await reportModel.findOwnedTasks(pool, milestoneId, group.id), String(milestone.due_date).slice(0, 10));
     const names = new Map(group.members.map((m) => [m.id, m.name]));
     const teammates = group.members.length - 1;
 
@@ -147,7 +194,7 @@ export async function getReport(user, milestoneId) {
     // After closing, tasks and ratings of the milestone can no longer change.
     let explained = new Map();
     if (closed) {
-      const stats = await loadStats(pool, milestoneId, group.id, milestone.invisible_cap_pct);
+      const stats = await loadStats(pool, milestoneId, group.id, milestone.invisible_cap_pct, window, group.members.map((m) => m.id));
       explained = new Map(buildGroupReport({ members: group.members, stats, ratings, project: milestone }).rows.map((r) => [r.userId, r]));
     }
 
@@ -162,6 +209,7 @@ export async function getReport(user, milestoneId) {
           // Rating progress: how many teammates this member has rated.
           rated: ratings.filter((r) => r.raterId === m.id && !r.isSelf).length,
           toRate: teammates,
+          rushPct: rush.members[m.id] ?? null,
           report: report
             ? {
                 id: report.id,
@@ -181,6 +229,7 @@ export async function getReport(user, milestoneId) {
             : null,
         };
       }),
+      rushPct: rush.pct,
       // The teacher sees who rated whom, with the reliability weight.
       ratings: ratings.map((r) => ({
         id: r.id,

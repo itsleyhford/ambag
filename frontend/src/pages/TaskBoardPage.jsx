@@ -13,6 +13,7 @@ import AppShell from "../components/AppShell.jsx";
 import Avatar from "../components/Avatar.jsx";
 import TextField from "../components/TextField.jsx";
 import TaskPanel from "../components/TaskPanel.jsx";
+import { AgreementCard, ConcernButton } from "../components/TeamPanel.jsx";
 import StudentGroupPicker from "../components/StudentGroupPicker.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/PageState.jsx";
 
@@ -220,6 +221,7 @@ function Board({ groupId, header }) {
               My tasks
             </label>
           )}
+          {data.canEdit && <ConcernButton groupId={data.group.id} />}
           {data.canEdit && !showNew && (
             <button type="button" onClick={() => setShowNew(true)} className={`${PRIMARY} h-11`}>
               + New task
@@ -227,6 +229,8 @@ function Board({ groupId, header }) {
           )}
         </div>
       </div>
+
+      <AgreementCard groupId={data.group.id} isMember={data.canEdit} />
 
       {!data.canEdit && (
         <p className="mt-4 rounded-xl bg-[#FDF1DC] px-4 py-2 text-sm text-ink">You're viewing this board as the teacher. Only group members can change tasks.</p>

@@ -121,6 +121,30 @@ const milestoneInput = z.object({
     .transform((value) => value || undefined),
 });
 
+/** Teacher edits a class: new name, and when the join code expires (or never). */
+export const updateClassSchema = z.object({
+  className: z
+    .string({ error: "Enter a class name." })
+    .trim()
+    .min(2, { error: "Enter a class name." })
+    .max(100, { error: "Use 100 characters or fewer." }),
+  codeExpiresOn: z
+    .union([dateOnly("Pick a valid date."), z.literal(""), z.null()])
+    .optional()
+    .transform((value) => value || null),
+});
+
+export const projectTitleSchema = z.object({
+  title: z
+    .string({ error: "Enter a project title." })
+    .trim()
+    .min(2, { error: "Enter a project title." })
+    .max(150, { error: "Use 150 characters or fewer." }),
+});
+
+/** Add or edit one milestone. */
+export const milestoneSchema = milestoneInput;
+
 export const createProjectSchema = z.object({
   title: z
     .string({ error: "Enter a project title." })
@@ -131,6 +155,9 @@ export const createProjectSchema = z.object({
     .array(milestoneInput, { error: "Add at least one milestone." })
     .min(1, { error: "Add at least one milestone." })
     .max(10, { error: "Use 10 milestones or fewer." }),
+  // Optional: the template the milestones came from. Groups made later get
+  // the template's suggested tasks.
+  templateId: z.coerce.number().int().positive().nullish(),
 });
 
 export const createGroupSchema = z.object({
@@ -159,6 +186,20 @@ export const createTaskSchema = z.object({
     .union([dateOnly("Pick a valid date."), z.literal(""), z.null()])
     .optional()
     .transform((value) => value || undefined),
+});
+
+/** Edit a task. Size changes after work starts are for the teacher only. */
+export const updateTaskSchema = z.object({
+  title: z
+    .string({ error: "Enter a task title." })
+    .trim()
+    .min(3, { error: "Enter a task title (3 characters or more)." })
+    .max(150, { error: "Use 150 characters or fewer." }),
+  size: z.enum(["small", "medium", "large"], { error: "Choose a size." }),
+  deadline: z
+    .union([dateOnly("Pick a valid date."), z.literal(""), z.null()])
+    .optional()
+    .transform((value) => value || null),
 });
 
 export const taskStatusSchema = z.object({
@@ -223,6 +264,10 @@ export const EVENT_TYPES = [
   "shares_changed",
   "share_confirmed",
   "comment_added",
+  "task_edited",
+  "task_resized",
+  "task_handed_off",
+  "agreement_accepted",
 ];
 
 /** ?userId=&type=&milestoneId=&before= on the contribution log. Bad values are ignored. */
@@ -394,4 +439,31 @@ export const adminUserQuery = z.object({
 /** Admin log: ?userId=5 shows only actions on that account. */
 export const adminLogQuery = z.object({
   userId: z.coerce.number().int().positive().optional().catch(undefined),
+});
+
+/** Teacher: the team agreement text of a project. */
+export const agreementSchema = z.object({
+  text: z
+    .string({ error: "Write the agreement." })
+    .trim()
+    .min(20, { error: "Write at least 20 characters." })
+    .max(2000, { error: "Use 2,000 characters or fewer." }),
+});
+
+/** Student: a private concern for the teacher. */
+export const concernSchema = z.object({
+  text: z
+    .string({ error: "Write your concern." })
+    .trim()
+    .min(10, { error: "Describe the problem in at least 10 characters." })
+    .max(1000, { error: "Use 1,000 characters or fewer." }),
+});
+
+export const concernStatusSchema = z.object({
+  status: z.enum(["read", "resolved"], { error: "Choose read or resolved." }),
+});
+
+/** Primary owner hands a task to a teammate. */
+export const handoffSchema = z.object({
+  toUserId: z.coerce.number({ error: "Choose a teammate." }).int().positive({ error: "Choose a teammate." }),
 });

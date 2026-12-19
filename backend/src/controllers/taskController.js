@@ -55,3 +55,19 @@ export async function downloadReceipt(req, res) {
     if (error && !res.headersSent) res.status(404).json({ error: "Not found." });
   });
 }
+
+export async function update(req, res) {
+  res.json(await taskService.updateTask(req.user, req.params.taskId, req.body));
+}
+
+export async function requestHandoff(req, res) {
+  res.json(await taskService.requestHandoff(req.user, req.params.taskId, req.body));
+}
+
+export async function acceptHandoff(req, res) {
+  res.json(await taskService.answerHandoff(req.user, req.params.taskId, true));
+}
+
+export async function declineHandoff(req, res) {
+  res.json(await taskService.answerHandoff(req.user, req.params.taskId, false));
+}

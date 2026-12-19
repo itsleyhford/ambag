@@ -5,7 +5,7 @@
 export async function findTaskWithContext(db, taskId, { lock = false } = {}) {
   const [rows] = await db.query(
     `SELECT t.task_id AS id, t.milestone_id, t.group_id, t.created_by, t.title, t.size, t.points,
-            t.status, t.deadline, t.completed_at,
+            t.status, t.deadline, t.completed_at, t.handoff_to,
             g.project_id, p.class_id, c.teacher_id,
             p.claim_cap_pct,
             (SELECT COUNT(*) FROM group_member gm WHERE gm.group_id = t.group_id) AS member_count,
@@ -25,7 +25,7 @@ export async function findTaskWithContext(db, taskId, { lock = false } = {}) {
 export async function findTasksOfGroup(db, groupId) {
   const [rows] = await db.query(
     `SELECT t.task_id AS id, t.milestone_id, t.created_by, t.title, t.size, t.points, t.status,
-            t.deadline, t.completed_at,
+            t.deadline, t.completed_at, t.handoff_to,
             (SELECT COUNT(*) FROM work_receipt r WHERE r.task_id = t.task_id) AS receipt_count,
             (SELECT COUNT(*) FROM task_comment k WHERE k.task_id = t.task_id) AS comment_count
        FROM task t
@@ -103,4 +103,31 @@ export async function findClaimTotals(db, groupId, milestoneId, userId) {
     [groupId, milestoneId, groupId, milestoneId, userId]
   );
   return { milestonePoints: Number(rows[0].milestone_points), myPoints: Number(rows[0].my_points) };
+}
+
+/** Changes a task's title, size (with its points) and deadline. */
+export async function updateTask(db, taskId, { title, size, points, deadline }) {
+  await db.query("UPDATE task SET title = ?, size = ?, points = ?, deadline = ? WHERE task_id = ?", [
+    title,
+    size,
+    points,
+    deadline,
+    taskId,
+  ]);
+}
+
+/** Sets (or clears, with null) the member a handoff is waiting for. */
+export async function setHandoff(db, taskId, userId) {
+  await db.query("UPDATE task SET handoff_to = ? WHERE task_id = ?", [userId, taskId]);
+}
+
+/** Moves the primary role from one member to another (used by handoff). */
+export async function transferPrimary(db, taskId, fromUserId, toUserId, sharePercent) {
+  await db.query("DELETE FROM task_owner WHERE task_id = ? AND user_id = ?", [taskId, fromUserId]);
+  await db.query("DELETE FROM task_owner WHERE task_id = ? AND user_id = ?", [taskId, toUserId]);
+  await db.query(
+    `INSERT INTO task_owner (task_id, user_id, owner_type, share_percent, confirmed_at)
+     VALUES (?, ?, 'primary', ?, NOW())`,
+    [taskId, toUserId, sharePercent]
+  );
 }
