@@ -33,6 +33,8 @@ export const config = {
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
   jwtSecret: process.env.JWT_SECRET,
   appTimezone: process.env.APP_TIMEZONE || "Asia/Manila",
+  // Failed login/register tries allowed per IP per 15 minutes.
+  authRateLimit: Number(process.env.AUTH_RATE_LIMIT) || 10,
   // Folder for uploaded work-receipt files. Never inside a public folder:
   // files are only served through the API after a permission check.
   uploadDir: path.resolve(process.env.UPLOAD_DIR || "uploads"),

@@ -1,12 +1,16 @@
 // backend/src/middleware/rateLimits.js
-// Slows down password guessing: each IP address may try register/login
-// 10 times per 15 minutes. Turned off in tests so tests can log in often.
+// Slows down password guessing: each IP address gets AUTH_RATE_LIMIT
+// (default 10) FAILED register/login tries per 15 minutes. Successful logins
+// are not counted (skipSuccessfulRequests), so logging in and out many times
+// with the right password (for example in a demo) is never blocked, while an
+// attacker guessing passwords still is. Turned off in tests.
 import { rateLimit } from "express-rate-limit";
 import { config } from "../config/env.js";
 
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: config.authRateLimit,
+  skipSuccessfulRequests: true,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   skip: () => config.isTest,
